@@ -54,6 +54,7 @@ const BIOS = {
   'Aldo Ferro': 'Underboss, across the river', 'Agent Pembrook': 'F.B.I. Polite about it', 'Coach Brody': 'Coaches the girls at Our Lady of the Bay. A university wants him', 'Big Gino': "Nico's father, in 1967", 'Nicholas': 'Nico, at eleven',
   'Rudy Vance': 'Takes pictures for money. Weddings, mostly', 'Lyle Teague': "Collects for Aldo Ferro. Counts for himself first",
   'Rosa Kemp': 'Owns two thirds of Bean Scene', 'Cal Dunleavy': 'Used to do gutters. The big one', 'Ozzie Dunleavy': 'Used to do gutters. The one who thinks',
+  'Desmond Pike': 'Claims adjuster. Takes a third of everything',
   ...HEAT_BIOS,
 };
 const introduce = (g, who) => {
@@ -10105,6 +10106,389 @@ async function cleanMoney(g) {
   await passed(g, 'Episode twenty-seven complete', 5000);
 }
 
+// ========== Episode 28: Money Back ==========
+// After Clean Money the street knows that Mr. Bellacosta gives money back, and a claims adjuster called Desmond Pike
+// writes the claims for a third, and has coffee with the man in the raincoat. Every line is written for the game.
+
+const PIKE = 'Desmond Pike', HATTIE = 'Hattie Brill', OSGOOD = 'Mr. Osgood', LORNA = 'Lorna Fisk', SLATE = 0x5b6670;
+const PIKE_LOOK = { jacket: 0x8a8f96, shirt: 0xe8e4d8, sleeves: 'long', tucked: true, pants: 0x5a5f66, hair: 0xb8a27a, hairMesh: 'parted', glasses: 'clear', age: 0.45 };
+
+// ---------- 1. The Refund Desk ----------
+// A boss who gives money back has to decide who is owed. The claims are all in one hand.
+
+async function refundDesk(g) {
+  const { bing } = g.places, p = g.player;
+  const claims = [
+    [HATTIE, 'Eight Mondays, Mr. Bellacosta. Forty a Monday. From the flower stall by the church.', 'Calm: ask her who collected, and when (recommended)', 'Pay her the three hundred and twenty',
+      'Who collected? ...A big man. Or a small one. It was a Monday, I was doing lilies.', 'Three hundred and twenty. She counted it into a little purse with a daisy on it, and did not look up.'],
+    [OSGOOD, 'Shoe repair, on Seaview. Nobody collected, exactly. But I was very frightened that somebody would. That is distress. Distress is a claim.', 'Calm: ask him what distress costs these days (recommended)', 'Pay him for his distress',
+      'Sixty dollars. It says so on the form. The form is very clear about distress.', 'He took the money, and then a second look at it, as if distress had gone up while he was not watching.'],
+    [LORNA, 'The laundrette. I have the form. All typed. "Prepared by D. Pike, Claims Adjuster." Mr. Pike says the form is the important part.', 'Respect: ask to see the form (recommended)', 'Pay her, and do not ask',
+      'A typed form, on good paper. At the bottom, in small print: "Adjuster\'s fee, one third, payable on receipt."', 'She took the envelope to the door, where a man in a grey jacket took a third of it, and held the door for her.'],
+  ];
+
+  await g.wait(1);
+  g.setNight(1);
+  g.hud.card('The Refund Desk', 'Monday night');
+  await phone(g, PAULIE, 'Nico. There is a queue at the Pelican. Not for the girls. For you. They say Mr. Bellacosta gives money back now. They brought chairs.');
+  await phone(g, TONY, 'I gave back five Mondays to three shops. Once.');
+  await phone(g, PAULIE, 'That is not what the street heard. The street heard "refunds".');
+  g.hud.card();
+  await reach(g, bing.park, '<b>Drive</b> to the <b>Pink Pelican</b>. The queue is out the back door.', { r: 7 });
+  let paid = 0;
+  await bingRoom(g, 'tableCam', room => {
+    const sit = n => extraAt(g, room.seats[n], room.seats[n].h, 'sit');
+    return { tony: actor(g, 'tony', room.seats[5], room.seats[5].h, 'sit'), augie: actor(g, 'paulie', room.seats[4], room.seats[4].h, 'sit'), a: sit(0), b: sit(1), c: sit(2) };
+  }, async cast => {
+    await say(g, '', 'Augie had put a cash box on the table, and a little sign: "REFUNDS". Nico turned the sign over. On the back Augie had written "REFUNDS" again.', 4);
+    const at = [cast.a, cast.b, cast.c];
+    for (let k = 0; k < claims.length; k++) {
+      const [who, claim, ask, pay, asked, paidLine] = claims[k];
+      await talk(g, [[who, claim, at[k]]]);
+      const d = await choose(g, `${who}'s claim`, [ask, pay]);
+      if (d === 1) paid++;
+      await talk(g, d === 0 ? [[who, asked, at[k]]] : [['', paidLine, null]]);
+    }
+    await talk(g, [
+      [PAULIE, 'Nico. Look at the three forms. Same pen. Same little loop on the "y". Same man.', cast.augie],
+      [TONY, 'Desmond Pike. Who is Desmond Pike?', cast.tony],
+      [PAULIE, 'Insurance. He did the claims after the big storm. Every roof on Seaview got new, and half of them were not broken. He takes a third. Of everything.', cast.augie],
+      [TONY, paid ? 'So I just paid a third of my own money to an insurance man. In my own club.' : 'So nobody got paid tonight, and Desmond Pike knows exactly who came to ask.', cast.tony],
+    ]);
+  });
+  (g.choices ??= {}).refunds = paid;
+  p.locked = true;
+  await say(g, TONY, 'A man who writes claims against my name. Tomorrow I find out who else he writes for.', 3);
+  p.locked = false;
+  await passed(g, 'Street cred +');
+}
+
+// ---------- 2. Coffee with the Raincoat ----------
+// Three claims in one hand means one man. Nico follows before he accuses, and listens because he cannot ask.
+
+async function coffeeRaincoat(g) {
+  const { pawn, diner } = g.places, p = g.player, pway = kerbWay(pawn.kerb, pawn.door), dway = kerbWay(diner.kerb, diner.door);
+  const lot = pway(12), watch = pway(-26), park = dway(-30), kp = dway(4, -2.4), ap = dway(5.4, -2.4);
+  const overheard = [
+    [PIKE, 'Twelve claims this week, all against Mr. Bellacosta. The florist, the shoe man, the laundrette. Each one a little story about who collects where.'],
+    [AGENT, 'And he pays them?'],
+    [PIKE, 'Some of them. The ones he pays, I take a third. The ones he does not, I bring to you. I am paid either way. That is insurance.'],
+    [AGENT, 'Keep writing, Mr. Pike. Somebody has to keep track of that man.'],
+  ];
+
+  await g.wait(1);
+  g.setNight(0);
+  g.hud.card('Coffee with the Raincoat', 'Tuesday afternoon');
+  await phone(g, PAULIE, 'Pike is at the pawnbroker\'s now, writing him a claim. A slate grey sedan, very clean. A man who cleans his car on a Tuesday has something to hide.');
+  g.hud.card();
+  const sedan = propCar(g, lot, pawn.kerb.h, SLATE);
+  await reach(g, watch, '<b>Drive</b> to the <b>pawnbroker\'s</b>. Park up the street: Pike must not see you.', { how: 'car', r: 7 });
+  p.locked = true;
+  if (p.car) p.car.speed = 0;
+  await say(g, '', 'At three a neat man in a grey jacket came out with a clipboard, shook the pawnbroker\'s hand twice, and got into the slate sedan.', 3.6);
+  p.locked = false;
+  for (let tries = 0; ; tries++) {
+    if (!p.car) { g.hud.objective('Get in the <b>car</b>.'); await g.until(() => p.car); }
+    dispatch(g, sedan, sedan.pos, diner.kerb, 9);
+    if (await tail(g, sedan, diner.kerb, '<b>Follow</b> the slate sedan, and don\'t lose it. Not too close: an insurance man reads his mirrors.')) break;
+    if (tries >= 1) { await say(g, TONY, 'Gone. A man with a clipboard at half past three: the diner. They all go to the diner.', 3.2); break; }
+    p.locked = true;
+    await say(g, '', 'Gone. Nico went back to the pawnbroker\'s, and there was the slate sedan again: Pike had come back for his pen.', 3.4);
+    await cut(g, () => { atWheel(g, watch); sedan.nav = null; sedan.pos.set(lot.x, 0, lot.z); sedan.heading = pawn.kerb.h; sedan.speed = 0; sedan.sync?.(); });
+    p.locked = false;
+  }
+  p.locked = true;
+  const pike = extraAt(g, kp, toward(kp, ap), 'idle', PIKE_LOOK), agent = actor(g, 'agent', ap, toward(ap, kp));
+  await cut(g, () => { sedan.nav = null; const st = dway(10); sedan.pos.set(st.x, 0, st.z); sedan.heading = diner.kerb.h; sedan.speed = 0; sedan.sync?.(); atWheel(g, park); if (p.car) g.leaveCar(); g.cam.fixed = null; });
+  await say(g, '', 'The diner. Pike at the table outside, and across from him a man in a raincoat with a cup of coffee he was not drinking.', 3.6);
+  p.locked = false;
+  // Close enough to hear, not so close the raincoat looks round. He is red on the radar; his radius is how near is too near.
+  const blip = { x: ap.x, z: ap.z, color: '#ff3b4a', r: 4 };
+  g.blips.push(blip);
+  for (let tries = 0; ; tries++) {
+    let heard = 0, free = 0, last = g.time, seen = false, line = -1;
+    await g.until(() => {
+      const dt = Math.min(0.1, g.time - last), d = Math.hypot(p.pos.x - ap.x, p.pos.z - ap.z), close = !p.car && d < 12; // (12 m: the pilot keeps 9.5 m from a watcher)
+      last = g.time;
+      if (!p.locked && !g.paused) { free += dt; if (close) heard += dt; }
+      seen = !p.car && d < 4;
+      const k = Math.floor(heard / 4);
+      if (close && k !== line && overheard[k]) { line = k; g.hud.subtitle(...overheard[k]); }
+      g.eavesdrop = { near: close, seen, radius: 12, meter: Math.min(1, heard / 16) };
+      const pips = Math.round(Math.min(1, heard / 16) * 8);
+      g.hud.objective(`<b>Walk</b> close enough to hear them, on foot, but keep away from the man in the raincoat: don't let him see you. &nbsp; <b>${'▮'.repeat(pips)}${'▯'.repeat(8 - pips)}</b>`);
+      return seen || heard >= 16 || free > 90; // (90 s and he has heard enough: the bot is not left standing in the street)
+    });
+    g.hud.objective();
+    g.hud.subtitle();
+    if (!seen || tries >= 2) break;
+    p.locked = true;
+    await fade(g, 1, 0.6);
+    await say(g, '', 'The raincoat started to turn round. Nico studied the diner\'s menu in the window, every item, all the way back to his car.', 3.4);
+    place(g, park, toward(park, ap));
+    await fade(g, 0, 0.6);
+    p.locked = false;
+  }
+  g.eavesdrop = null;
+  g.blips.splice(g.blips.indexOf(blip), 1);
+  p.locked = true;
+  await cut(g, () => { dismiss(g, pike, agent); g.removeCar(sedan); g.cam.fixed = null; });
+  await say(g, TONY, 'He sells my refunds to me, and my refusals to the raincoat. He is not a rat. He is a broker.', 3.2);
+  await phone(g, CHRIS, 'Uncle Nico. Augie told me about the insurance man. Give him to me. I will make it look like a claim.');
+  await say(g, TONY, 'That is the second worst idea I heard today, Enzo.', 2.6);
+  p.locked = false;
+  await passed(g, 'Street cred +');
+}
+
+// ---------- 3. Two Opinions ----------
+// The possible informant against the nephew who wants to be made: giving Pike to Enzo is how a boss makes somebody.
+
+async function twoOpinions(g) {
+  const p = g.player, office = g.places.doors.find(d => d.name === "Dr. Vos's office");
+
+  await g.wait(1);
+  g.setNight(0);
+  g.hud.card('Two Opinions', "Wednesday, four o'clock");
+  await say(g, '', 'In the waiting room there was a leaflet about insurance. Nico turned it face down, and then put a magazine on top of it.');
+  g.hud.card();
+  await toMelfi(g, "Wednesday. Drive to <b>Dr. Vos's office</b>.");
+  await therapy(g, [
+    [TONY, 'I did one decent thing. I gave some money back. Now there is a man who makes a living out of my decent thing.'],
+    [MELFI, 'How does he make a living out of it?'],
+    [TONY, 'He writes people claims. If I pay, he takes a third. If I do not, he tells somebody who keeps a file on me. Either way, he is the one who gets paid.'],
+    [MELFI, 'And what do you want to do about him?'],
+    [TONY, 'My nephew wants to do it. He has wanted to do something since he was nine. He thinks if he does this, people will look at him different.'],
+    [MELFI, 'Is this about the man, or about your nephew?'],
+  ]);
+  const self = await choose(g, 'Desmond Pike', ['Calm: find out for sure yourself, before anybody does anything (recommended)', 'Deal: give Pike to Enzo. He wants to earn it']) === 0;
+  (g.choices ??= {}).pike = self ? 'self' : 'enzo';
+  await therapy(g, self ? [
+    [TONY, 'Me. Quietly. First I find out if he really talks. You do not fix a roof because a man with a clipboard says it leaks.'],
+    [MELFI, 'And your nephew?'],
+    [TONY, 'My nephew gets to watch me be patient. It will be very boring for him. That is the lesson.'],
+  ] : [
+    [TONY, 'Enzo. He finds out, he handles it, and he calls me before he does anything he cannot give back. That is the deal.'],
+    [MELFI, 'Do you think he will call?'],
+    [TONY, 'I think he will call. I think he will call after.'],
+  ]);
+  if (p.car) g.leaveCar();
+  place(g, office.outside, SOUTH);
+  g.cam.fixed = null;
+  await fade(g, 0, 1);
+  p.locked = false;
+  await passed(g, 'Street cred +');
+}
+
+// ---------- 4. The Decoy Box ----------
+// The old test for a leak: tell one man one thing, and see who comes. The real books do not go on the road for a test.
+
+async function decoyBox(g) {
+  const { satriale, pier } = g.places, p = g.player, self = g.choices?.pike !== 'enzo', sway = kerbWay(satriale.kerb, satriale.door), ap = sway(3, -2.4);
+  const s = pier.start, e = pier.end, l = Math.hypot(s.x - e.x, s.z - e.z) || 1;
+  const ux = (s.x - e.x) / l, uz = (s.z - e.z) / l, road = (k, w) => ({ x: s.x + ux * k + uz * w, z: s.z + uz * k - ux * w });
+
+  await g.wait(1);
+  g.setNight(1);
+  g.hud.card('The Decoy Box', 'Thursday night');
+  if (self) {
+    await phone(g, TONY, 'Mr. Pike? A friend says you are good with paperwork. Tonight I am moving some. To the pier, at eleven. Just so you know where not to be.');
+    await phone(g, PIKE, 'Mr. Bellacosta. I would never be anywhere near a pier. I get seasick on a pier.');
+  } else {
+    await phone(g, CHRIS, 'I told him, Uncle Nico. In the bar, loud, like you said. "The real books go to the pier tonight." I said it twice. I said it to his face and then to the back of his head.');
+    await phone(g, TONY, 'I said once, Enzo. Once is a leak. Twice is a play.');
+  }
+  g.hud.card();
+  const augie = actor(g, 'paulie', ap, toward(ap, sway(0)));
+  await reach(g, sway(0), "<b>Drive</b> to <b>Mancuso's</b>. Augie has the box.", { r: 7 });
+  p.locked = true;
+  if (p.car) p.car.speed = 0;
+  frame(g, p.pos, ap, { dist: 4.4 });
+  await talk(g, [
+    [PAULIE, 'The real books. Two dozen, cream and pistachio. I wrote "LEDGER" on the lid in my best hand. Do not tip it.', augie],
+    [TONY, 'If the raincoat opens it, I want him to have a nice evening.', p],
+  ]);
+  await handover(g, augie, { hex: 0xf4f4f0 });
+  g.cam.fixed = null;
+  dismiss(g, augie);
+  p.locked = false;
+  if (!p.car) { g.hud.objective('Get in the <b>car</b>.'); await g.until(() => p.car); }
+  const box = careful(g, 'The books', 'The lid came off at the lights, and the books went all over the floor mats, cream side down. Augie packed another two dozen, sighing.', () => atWheel(g, sway(0)));
+  await box.to(s, '<b>Drive</b> the "books" to the <b>pier</b>. Gently: they are pastry.');
+  box.stop();
+  await reach(g, e, '<b>Walk</b> the box out to the <b>end of the pier</b>, and leave it on the bench: the yellow marker.', { r: 3, how: 'foot' });
+  p.locked = true;
+  const bench = spot(e, 3.6, 0), cake = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.32), new THREE.MeshLambertMaterial({ color: 0xf4f4f0 }));
+  cake.position.set(bench.x, groundAt(bench.x, bench.z) + 0.52, bench.z); g.track(cake);
+  p.heading = toward(p.pos, bench); p.human.play('pickup', 'idle');
+  await g.wait(0.8);
+  await say(g, '', 'He left it on the bench, "LEDGER" side up, so that even a policeman at night could read it.', 3.2);
+  p.locked = false;
+  await reach(g, s, '<b>Walk</b> back to the <b>foot of the pier</b>, and watch from there.', { r: 4, how: 'foot' });
+  p.locked = true;
+  await say(g, '', 'Five to eleven. Headlamps came round the bend in the sand road, slow, the way a car drives when it is looking for something.', 3.4);
+  p.locked = false;
+  await headlamps(g, road(10, 60), road(10, -60), 'Headlamps on the sand road: the patrol car. <b>Keep still</b> until it has gone by.',
+    'The patrol car slowed, and a torch found a man standing by a pier looking guilty about pastry. That is not how it went. Again.');
+  p.locked = true;
+  const at = spot(bench, -1.4, 0.6), agent = actor(g, 'agent', at, toward(at, bench));
+  await fade(g, 1, 0.8);
+  await say(g, '', 'Behind the patrol car, a brown sedan. A man in a raincoat walked out to the end of the pier, opened a box marked LEDGER, and looked at it for a long time.', 4);
+  await fade(g, 0, 0.8);
+  await say(g, '', 'Then he ate one. Then, after a while, another.', 2.8);
+  await cut(g, () => { dismiss(g, agent); g.untrack(cake); g.cam.fixed = null; });
+  await say(g, TONY, self ? 'One man knew about the pier. Now two men know about the cannoli.' : 'One man heard about the pier. Twice. Enzo, you are going to be very pleased with yourself.', 3.2);
+  p.locked = false;
+  await passed(g, 'Street cred +');
+}
+
+// ---------- 5. The Last Claim ----------
+// A man who knows he has been tested runs. Fists only and no heat: the bar is on the raincoat's list now.
+
+async function lastClaim(g) {
+  const { bar } = g.places, p = g.player, self = g.choices?.pike !== 'enzo', way = kerbWay(bar.kerb, bar.door);
+  const kp = way(3, -2.4), ep = way(0.6, -2.4), stand = way(1.6, -0.6), kerb = way(-14);
+
+  await g.wait(1);
+  g.setNight(1);
+  g.hud.card('The Last Claim', 'Friday night');
+  await phone(g, PAULIE, self
+    ? 'Nico. Pike is at the bar with a briefcase and a bus timetable. He heard about the cannoli. Everybody heard about the cannoli.'
+    : 'Nico. Enzo is at the bar. He has Pike by the lapels out front, and he is explaining something to him with his forehead.');
+  await phone(g, TONY, 'Tell nobody to do anything. I am coming.');
+  g.hud.card();
+  const pike = extraAt(g, kp, toward(kp, ep), 'idle', PIKE_LOOK), enzo = self ? null : actor(g, 'christopher', ep, toward(ep, kp));
+  const late = !await against(g, kerb, self ? '<b>Drive</b> to the <b>bar</b> before Pike gets on a bus.' : '<b>Drive</b> to the <b>bar</b> before Enzo does something he cannot give back.', 90, { r: 8 });
+  p.locked = true;
+  place(g, stand, toward(stand, kp), kerb);
+  frame(g, p.pos, kp, { dist: 4.8 });
+  await say(g, '', self
+    ? (late ? 'Pike was out front with his briefcase, looking up the street for the bus, and then at Nico, and then for the bus again.' : 'Pike was out front, doing his tie up in the window. He saw Nico in the glass first.')
+    : (late ? 'Enzo had Pike against the wall, and Pike had his clipboard up like a shield.' : 'Enzo was holding Pike\'s briefcase out of reach, the way you tease a dog.'), 3.4);
+  await talk(g, self ? [
+    [PIKE, 'Mr. Bellacosta. I can explain. I am, at heart, an explainer.', pike],
+    [TONY, 'You wrote my refunds, and you sold my refusals. Twice paid, Mr. Pike.', p],
+    [PIKE, 'That is called a portfolio.', pike],
+  ] : [
+    [CHRIS, 'Uncle Nico! I got him. I called you. Before. Like you said.', enzo],
+    [TONY, 'You called me from in front of a window.', p],
+    [PIKE, 'He has my briefcase, Mr. Bellacosta. My whole career is in that briefcase.', pike],
+  ]);
+  g.cam.fixed = null;
+  fistsOnly(g, true);
+  g.noHeat = true;
+  const runner = g.addNpc(pike, { health: 500, ai: 'flee', cash: 0, stays: true });
+  runner.threat = p.pos.clone();
+  const found = quarry(g, runner);
+  p.locked = false;
+  g.hud.objective('<b>Chase down</b> Desmond Pike: he ran. Follow the <b>yellow arrow</b>.');
+  // An insurance man is no sprinter: boxed in, or out of breath, he gives up once Nico is on him (the pilot loops on a cornered runner).
+  let mark = { x: runner.pos.x, z: runner.pos.z }, still = g.time;
+  const t0 = g.time;
+  await g.until(() => {
+    const d = Math.hypot(runner.pos.x - p.pos.x, runner.pos.z - p.pos.z);
+    if (Math.hypot(runner.pos.x - mark.x, runner.pos.z - mark.z) > 1.5) { mark = { x: runner.pos.x, z: runner.pos.z }; still = g.time; }
+    return runner.health < 500 || (!p.car && d < 2.5) || (d < 12 && g.time - still > 5) || (d < 30 && g.time - t0 > 100);
+  });
+  found();
+  g.hud.objective();
+  g.removeNpc(pike);
+  fistsOnly(g, false);
+  p.locked = true;
+  if (p.car) { p.car.speed = 0; g.leaveCar(); }
+  approach(g, pike, 1.2);
+  frame(g, p.pos, pike.group.position, { dist: 4.2, height: 1.3, lift: 0.5 });
+  await talk(g, [
+    [PIKE, 'All right! All right. I am forty-four, I have flat feet, and I sold the raincoat nothing he could use. Florists. Shoe men. Distress.', pike],
+    [TONY, 'And cannoli.', p],
+    [PIKE, 'He liked the cannoli. He said so. He wrote it down.', pike],
+  ]);
+  const a = await choose(g, 'Desmond Pike', ['Calm: a ticket over the bridge, tonight, one way (recommended)', 'Deal: he writes claims for you now, and the raincoat gets the ones you choose']);
+  (g.choices ??= {}).pikeEnd = a === 0 ? 'bus' : 'kept';
+  await talk(g, a === 0 ? [
+    [TONY, 'Over the bridge. The last bus. You can adjust the claims of whoever lives over there.', p],
+    [PIKE, 'There is a very good storm season over there.', pike],
+  ] : [
+    [TONY, 'You work for me. You write the claims, I read them first, and the raincoat gets the boring ones. Florists. Distress.', p],
+    [PIKE, 'And my third?', pike],
+    [TONY, 'Your third is a tenth. That is my adjustment.', p],
+  ]);
+  if (enzo) await say(g, CHRIS, a === 0 ? 'A bus. I hold a man against a wall, and he gets a bus.' : 'He works for us? I caught him, and he gets a job?', 3);
+  await cut(g, () => { dismiss(g, pike, ...(enzo ? [enzo] : [])); g.cam.fixed = null; });
+  g.noHeat = false;
+  g.pardon?.();
+  p.locked = false;
+  await passed(g, 'Street cred +');
+}
+
+// ---------- 6. Paid in Full ----------
+// The raincoat follows the last thing he was told about, so the brown sedan follows Pike. Gina closes the arc:
+// refunds are not free, somebody pays them.
+
+async function paidInFull(g) {
+  const { bar, bridge, pawn } = g.places, p = g.player, bus = g.choices?.pikeEnd !== 'kept', self = g.choices?.pike !== 'enzo';
+  const way = kerbWay(bar.kerb, bar.door), kp = way(3, -2.4), stand = way(1.6, -0.6), goal = bus ? bridge.start : kerbWay(pawn.kerb, pawn.door)(0);
+
+  await g.wait(1);
+  g.setNight(1);
+  g.hud.card('Paid in Full', 'Saturday night');
+  await say(g, '', bus
+    ? 'The last bus out of Port Paloma leaves from the bridge at midnight. Nico had bought Pike a ticket, one way, and Augie had put a cannoli in a paper bag for the road.'
+    : 'The pawnbroker had a back room with a desk, a lamp and no window. From tonight it was the claims office of D. Pike, Adjuster, and Nico was driving him to it.', 4);
+  g.hud.card();
+  const pike = extraAt(g, kp, toward(kp, bar.kerb), 'idle', PIKE_LOOK);
+  await reach(g, way(-14), '<b>Drive</b> to the <b>bar</b>. Pike is out front with his briefcase.', { r: 7 });
+  await reach(g, stand, '<b>Walk</b> up to <b>Pike</b> at the door.', { r: 1.8, how: 'foot' });
+  p.locked = true;
+  p.heading = toward(p.pos, kp);
+  frame(g, p.pos, kp, { dist: 4.6 });
+  await talk(g, [
+    [PIKE, 'Mr. Bellacosta. There is a brown sedan at the corner. It has been there since nine. I think it is my fault.', pike],
+    [TONY, 'It is your fault. Get in the car.', p],
+  ]);
+  g.cam.fixed = null;
+  const ride = follower(g, pike, { pace: 3 });
+  p.locked = false;
+  if (!p.car) { g.hud.objective('Get in the <b>car</b>. Pike will follow.'); await g.until(() => p.car); }
+  await shake(g, '<b>Lose the</b> brown sedan. The raincoat does not get to see where Pike goes.', { color: BROWN });
+  if (!await against(g, goal, bus ? '<b>Drive</b> Pike to the <b>bridge</b> before the last bus.' : '<b>Drive</b> Pike to the <b>pawnbroker\'s</b>, to his new desk.', 100, { r: 8 })) {
+    await say(g, PIKE, bus ? 'There it goes. I can see its lights. Is there another one? Please say there is another one.' : 'The pawnbroker will have gone to bed. He goes to bed at eleven. It is on his claim form.', 3.4);
+    await reach(g, goal, bus ? '<b>Drive</b> to the <b>bridge</b>. There is a bus at one.' : '<b>Drive</b> to the <b>pawnbroker\'s</b>.', { how: 'car', r: 8 });
+  }
+  p.locked = true;
+  ride.on = false;
+  if (p.car) p.car.speed = 0;
+  dismiss(g, pike);
+  await say(g, '', bus ? 'Pike got on the bus with his briefcase and the cannoli. On the step he turned round.' : 'Pike sat down at the desk, switched on the lamp, and straightened a pile of blank forms that did not need it.', 3.2);
+  await say(g, PIKE, bus ? 'You were my best client, Mr. Bellacosta. You were my only client who paid twice.' : 'A tenth, then. ...You know, it is very restful, being on the side that reads them first.', 3.4);
+  if (!self) await phone(g, CHRIS, 'Uncle Nico. Augie says you did not tell anybody it was me who caught him. Tell them. Please. One person.');
+  p.locked = false;
+  // Home, late. The cash box from the Pelican is on the kitchen table, with Augie's sign on it.
+  const paid = g.choices?.refunds || 0;
+  await roomScene(g, inRoom(kitchen(g), [-3.6, 2.8], [-4, -1.5], 1.6, 1.15), q => ({
+    carmela: actor(g, 'carmela', roomSpot(q, -6.2, -1.5), EAST),
+    tony: actor(g, 'tony', roomSpot(q, -1.7, -1.5), WEST),
+  }), async cast => {
+    await talk(g, [
+      [CARMELA, 'Rosa says there was a queue at your club on Monday. For refunds. She says the florist bought a new awning.', cast.carmela],
+      [TONY, paid ? 'I paid a few people. Some of them were owed. Most of them were written.' : 'Nobody got paid. Nobody was owed. A man with a clipboard thought they were.', cast.tony],
+      [CARMELA, 'I told you to give back what was taken, Nico. Not to open a window for it. What did all this cost?', cast.carmela],
+    ]);
+    const d = await choose(g, 'Gina wants to know what it cost', ['Calm: tell her the truth: a week, a box of cannoli, and a man who now knows to stay away (recommended)', 'Say it cost nothing']);
+    await talk(g, d === 0 ? [
+      [TONY, 'A week. Two dozen cannoli. And an insurance man who learned not to write my name on anything.', cast.tony],
+      [CARMELA, 'Cannoli. ...You know, when I buy into a coffee bar, it costs exactly what it says on the paper. Nothing else.', cast.carmela],
+      [CARMELA, 'Monday, you come and pay for your coffee. Full price. That is the only refund desk in this family.', cast.carmela],
+    ] : [
+      [TONY, 'Nothing. It was a misunderstanding. All settled.', cast.tony],
+      [CARMELA, 'Everything in your life costs something, Nico. You just never read the bottom of the form. Augie\'s sign is on my table. Take it back to your club.', cast.carmela],
+    ]);
+  }, { night: 1 });
+  homeAsTony(g, p.human);
+  await fade(g, 0, 1.2);
+  p.locked = false;
+  await passed(g, 'Episode twenty-eight complete', 5000);
+}
+
 // ---------- The episodes ----------
 
 const EPISODES = [
@@ -10162,6 +10546,8 @@ const EPISODES = [
     titles: ['Pawned', "Enzo's Idea", 'Severance', 'Under the Door', 'One Way', 'Walking Papers'] },
   { name: 'Episode 27', title: 'Clean Money', missions: [silentPartner, dunleavyBoys, herOwnMoney, littleBook, openingHours, cleanMoney],
     titles: ['Silent Partner', 'The Dunleavy Boys', 'Her Own Money', 'The Little Book', 'Opening Hours', 'Clean Money'] },
+  { name: 'Episode 28', title: 'Money Back', missions: [refundDesk, coffeeRaincoat, twoOpinions, decoyBox, lastClaim, paidInFull],
+    titles: ['The Refund Desk', 'Coffee with the Raincoat', 'Two Opinions', 'The Decoy Box', 'The Last Claim', 'Paid in Full'] },
 ];
 
 // ---------- Medals, and a bonus goal on every mission ----------
@@ -10337,6 +10723,12 @@ const MEDALS = [
   [150, 210, 'quickLeg', 'Clear of the body shop in 0:30', { leg: 'back to your car before Ozzie', secs: 30 }], // est.
   [150, 210, 'noGun', 'Her shop, her window: no shots fired'], // est.
   [150, 210, 'noStar', 'Clean money, no police'], // est.
+  [150, 210, 'noStar', 'The refund desk stays quiet: no police'], // est.
+  [150, 210, 'noStar', 'A quiet tail to the diner: no police'], // est.
+  [150, 210, 'noStar', 'A family matter: no police'], // est.
+  [150, 210, 'cargo', 'Not one cannoli off the decoy box'], // est.
+  [150, 210, 'noGun', 'Pike gets chased, not shot'], // est.
+  [150, 210, 'noStar', 'Paid in full: no police'], // est.
 ];
 // The checks a bonus goal can make, all on what the game already keeps: stars (g.wanted), checkpoint returns (g.revived,
 // main.js), shots (g.shots, combat.js), passers-by he killed (Ped.killed, entities.js), cargo meters that failed (g.spills,
@@ -10773,7 +11165,7 @@ const HUBS = {
 const STARTS = {
   sitDown: 'satriale', fortySixLong: 'bing', theMotel: 'bing', complaints: 'bing', inThePaper: 'bing', didntHurtNobody: 'bing', figurehead: 'bing',
   theTail: 'melfi', denial: 'melfi', starterMotor: 'melfi', theBoard: 'melfi', nineteenSixtySeven: 'melfi', sundaes: 'melfi',
-  parkedOutside: 'melfi', fiftyMinutes: 'melfi', cameraShy: 'melfi', overtime: 'melfi', thePicture: 'melfi', fourteenYears: 'melfi', anythingAtAll: 'melfi', sponsor: 'melfi', benefitOfDoubt: 'melfi', negatives: 'melfi', twoUncles: 'melfi', breadAndButter: 'melfi', likeFather: 'melfi', winOrPlace: 'melfi', thirdParty: 'melfi', smallPrint: 'melfi', writersBlock: 'melfi', probation: 'melfi', severance: 'melfi', herOwnMoney: 'melfi',
+  parkedOutside: 'melfi', fiftyMinutes: 'melfi', cameraShy: 'melfi', overtime: 'melfi', thePicture: 'melfi', fourteenYears: 'melfi', anythingAtAll: 'melfi', sponsor: 'melfi', benefitOfDoubt: 'melfi', negatives: 'melfi', twoUncles: 'melfi', breadAndButter: 'melfi', likeFather: 'melfi', winOrPlace: 'melfi', thirdParty: 'melfi', smallPrint: 'melfi', writersBlock: 'melfi', probation: 'melfi', severance: 'melfi', herOwnMoney: 'melfi', twoOpinions: 'melfi',
   farEastPacific: 'kates',
 };
 // Who a job's first scenes put in the street. Their skins are painted while he is on his way to its marker, one every half
@@ -10806,6 +11198,7 @@ const CAST = new Map([
   [helpWanted, ['eddie', 'trucker', 'kolar', LUSK_LOOK, 'christopher']], [trialRun, [LUSK_LOOK, 'pussy']], [greySedan, ['eddie', 'agent']], [countsForHimself, ['eddie']], [situationsVacant, ['johnnysack', 'carmela', 'tony']],
   [pawned, ['eddie']], [enzosIdea, ['eddie', 'christopher']], [underTheDoor, ['agent']], [oneWay, ['eddie']], [walkingPapers, ['junior', 'christopher', 'paulie', 'tony', 'carmela']],
   [silentPartner, [ROSA_LOOK, 'trucker']], [dunleavyBoys, ['trucker', 'kolar']], [littleBook, ['kolar']], [openingHours, ['trucker', 'kolar', 'carmela', ROSA_LOOK]], [cleanMoney, ['carmela', 'tony']],
+  [refundDesk, ['tony', 'paulie']], [coffeeRaincoat, [PIKE_LOOK, 'agent']], [decoyBox, ['paulie', 'agent']], [lastClaim, [PIKE_LOOK, 'christopher']], [paidInFull, [PIKE_LOOK, 'carmela', 'tony']],
 ]);
 // These follow straight on from the one before: the story does not stop between them.
 const CHAIN = new Set(['fredPeters', 'homeSick', 'theStakeout', 'theInterview', 'oneFace', 'theStreet', 'theRunway', 'ridelandSunday', 'closingTime', 'theBradbury']);
