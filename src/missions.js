@@ -56,6 +56,7 @@ const BIOS = {
   'Rosa Kemp': 'Owns two thirds of Bean Scene', 'Cal Dunleavy': 'Used to do gutters. The big one', 'Ozzie Dunleavy': 'Used to do gutters. The one who thinks',
   'Desmond Pike': 'Claims adjuster. Takes a third of everything',
   'Otis Fennimore': 'Roasts the beans for every coffee bar in Port Paloma', 'Lonnie Vask': 'Drinks at the bar. Thinks a thing on a table is anybody\'s',
+  'Marguerite Pell': 'Runs the diner. Buys her beans by the sack', 'Wes Odum': 'Keeps the motor lodge office, and the coffee on all night',
   ...HEAT_BIOS,
 };
 const introduce = (g, who) => {
@@ -10893,6 +10894,368 @@ async function fullPrice(g) {
   await passed(g, 'Episode twenty-nine complete', 5000);
 }
 
+// ========== Episode 30: Stale Beans ==========
+// After Full Price Enzo spends his Saturdays at Fennimore's shed, and Fennimore's book is three coffee bars short: Lonnie Vask
+// is selling stale beans at half price, telling the town the Bellacostas robbed the coffee man, and having coffee with the raincoat.
+// Every line is written for the game.
+
+const MARGUERITE = 'Marguerite Pell', ODUM = 'Wes Odum';
+
+// ---------- 1. Saturday Roast ----------
+// Fennimore's offer at the end of Full Price: Enzo learns a trade with his hands. The short book starts the trouble.
+
+async function saturdayRoast(g) {
+  const { bridge } = g.places, p = g.player, shed = bridge.start, augie = g.choices?.enzo === 'augie';
+  const fp = spot(shed, 4, 3), ep = spot(shed, 2.4, 4.6), drum = spot(shed, 2.6, 1.6), vanAt = spot(shed, -5, 1);
+  const sacks = [spot(shed, 6, 5.4), spot(shed, 0.8, 6.4), spot(shed, 7, 1.4)];
+  const loaded = [
+    'Sixty pounds of green beans. Nico carried it like a man who used to carry things for a living, and remembered why he stopped.',
+    'Enzo held the van door, and told him how to lift with his knees. Nico told him how to hold a door without talking.',
+    'The last sack. Fennimore ticked it off in his book with a pencil he kept behind his ear, and frowned at the page.',
+  ];
+
+  await g.wait(1);
+  g.setNight(0);
+  g.hud.card('Saturday Roast', 'Saturday, seven in the morning');
+  await say(g, '', augie
+    ? 'Enzo was Augie\'s now on weekdays. But a sack of beans and a Saturday were owed, and Nico drove him to pay them, the way you drive a boy to his first day at school.'
+    : 'Enzo did the mornings at Bean Scene now, and the Saturdays at the shed. Nico drove him there himself, the way you drive a boy to his first day at school.', 3.8);
+  g.hud.card();
+  const van = propCar(g, vanAt, 0, ROAST, 'van');
+  const otis = extraAt(g, fp, toward(fp, shed), 'idle', FENNIMORE_LOOK), enzo = actor(g, 'christopher', ep, toward(ep, fp));
+  await reach(g, shed, '<b>Drive</b> to Fennimore\'s shed by the <b>bridge</b>. Enzo starts today.', { r: 8 });
+  p.locked = true;
+  if (p.car) { p.car.speed = 0; g.leaveCar(); }
+  p.heading = toward(p.pos, fp);
+  frame(g, p.pos, fp, { dist: 4.8 });
+  await talk(g, [
+    [FENNIMORE, 'Mr. Bellacosta. You brought him yourself. Most fathers drop them at the gate.', otis],
+    [TONY, 'I am his uncle. Uncles come in. Show him the drum.', p],
+    [FENNIMORE, 'The drum turns slow and even, the whole time. Stop, and you burn a batch. Hurry, and you burn a batch. It is like your business, I imagine.', otis],
+    [CHRIS, 'Uncle Nico, you do it first. So I can see. ...So I can see how not to do it.', enzo],
+  ]);
+  g.cam.fixed = null;
+  p.locked = false;
+  await reach(g, drum, '<b>Walk</b> over to the roaster drum: the yellow marker.', { r: 1.6, how: 'foot' });
+  p.locked = true;
+  p.heading = toward(p.pos, fp);
+  p.human.play('interact', 'idle');
+  await holdF(g, 'Turn the roaster drum, slow and even', 2.4);
+  await say(g, '', 'The beans went from green to yellow to brown, and cracked like a fire in the grate. The whole bridge smelled of it. A gull landed on the roof to watch.', 3.6);
+  await say(g, FENNIMORE, 'Not bad. Now the sacks: three by the door, into the van. The boy holds the door. Holding the door is a skill.', 3.2);
+  p.locked = false;
+  await rounds(g, sacks, '<b>Walk</b> the sacks out to the van: the yellow markers. Enzo is holding the door.', async k => {
+    p.locked = true;
+    p.human.play?.('pickup', 'idle');
+    await say(g, '', loaded[k], 3.6);
+    p.locked = false;
+  }, { r: 1.4 });
+  p.locked = true;
+  p.heading = toward(p.pos, fp);
+  frame(g, p.pos, fp, { dist: 4.8 });
+  await talk(g, [
+    [FENNIMORE, 'Three sacks. Last month it was six. The diner stopped. The motor lodge stopped. The bar stopped. Same week, all three.', otis],
+    [TONY, 'Did they say why?', p],
+    [FENNIMORE, 'They said "we found somebody cheaper". Nobody is cheaper than me. I am cheaper than me. I checked.', otis],
+    [CHRIS, 'Somebody is selling beans, Uncle Nico. In our town. To our... to Mr. Fennimore\'s coffee bars.', enzo],
+    [TONY, 'Roast, Enzo. Slow and even. I am going to go and buy some coffee.', p],
+  ]);
+  await cut(g, () => { dismiss(g, otis, enzo); g.removeCar(van); g.cam.fixed = null; });
+  p.locked = false;
+  await passed(g, 'Street cred +');
+}
+
+// ---------- 2. Cold Cups ----------
+// Find out first, as always: three bars, three pieces of it. The last owner wants to be talked round.
+
+async function coldCups(g) {
+  const { diner, motel, bar } = g.places, p = g.player;
+  const ways = [kerbWay(diner.kerb, diner.door), kerbWay(motel.kerb, motel.office), kerbWay(bar.kerb, bar.door)];
+  const stops = [diner.kerb, motel.kerb, bar.kerb];
+  const who = [[MARGUERITE, null], [ODUM, null], [ADRIANA, 'adriana']];
+  const said = [
+    'Otis is a sweetheart, Mr. Bellacosta. But a man came by with beans at half price. Half. I run a diner, not a charity.',
+    'Coffee is coffee. I have it on all night for the truckers, they cannot tell. A fellow sold me a sack out of his trunk. It was a good trunk.',
+    'Nico, I am sorry. My customers are buying the cheap beans in my lot anyway, so I bought some too. They taste like a cupboard.',
+  ];
+  const clues = [
+    'He came in a green coupe. He sells beans now. I never once saw that man buy a coffee.',
+    'He said Otis would not be around much longer anyway. Said the Bellacostas had robbed his van, everybody knows.',
+    'It is Lonnie Vask, Nico. He tells everybody you robbed the coffee man. He tells it like a joke, and they laugh, and they buy.',
+  ];
+  let n = 0, last = null;
+
+  await g.wait(1);
+  g.setNight(0);
+  g.hud.card('Cold Cups', 'Monday morning');
+  await say(g, '', 'Three places had stopped buying Fennimore\'s beans in the same week. Nico had never believed in coincidence. He had believed in it once, in nineteen eighty-one, and it had cost him a car.', 3.8);
+  g.hud.card();
+  await rounds(g, stops, '<b>Drive</b> round the three places that stopped buying: the <b>diner</b>, the <b>motor lodge</b> and the <b>bar</b>. The yellow markers.', async k => {
+    p.locked = true;
+    if (p.car) { p.car.speed = 0; g.leaveCar(); }
+    if (last) dismiss(g, last);
+    const op = ways[k](1, -2.4);
+    last = who[k][1] ? actor(g, who[k][1], op, toward(op, p.pos)) : extraAt(g, op, toward(op, p.pos));
+    p.heading = toward(p.pos, op);
+    frame(g, p.pos, op, { dist: 4.6 });
+    await talk(g, [[who[k][0], said[k], last], [who[k][0], clues[n++], last]]);
+    g.cam.fixed = null;
+    p.locked = false;
+  }, { r: 7 });
+  p.locked = true;
+  frame(g, p.pos, last.group.position, { dist: 4.6 }); // (whoever was called on last is still standing there)
+  await say(g, TONY, 'Lonnie Vask. He sat on the box, and now he wants to sit on the man who roasts the beans.', 3.2);
+  const pay = await choose(g, 'Winning back the coffee bars', ['Respect: pay them the difference until Christmas, so they buy from Fennimore again (recommended)', 'Tell them who they are really buying from']) === 0;
+  (g.choices ??= {}).cups = pay ? 'pay' : 'tell';
+  await say(g, TONY, pay
+    ? 'Buy from Otis. Whatever the cheap man charges, Otis charges, and I pay the rest till Christmas. Tell the other two.'
+    : 'You are buying stale beans from a man who sits on tin boxes, out of a trunk he sleeps in. Tell the other two.', 3.6);
+  await cut(g, () => { dismiss(g, last); g.cam.fixed = null; });
+  await say(g, TONY, 'Now I want to know where Lonnie gets his beans. And who he tells his jokes to.', 3);
+  p.locked = false;
+  await passed(g, 'Street cred +');
+}
+
+// ---------- 3. Half Price ----------
+// The possible informant: Lonnie has been seen with the raincoat. Nico follows and photographs before he accuses.
+
+async function halfPrice(g) {
+  const { bar, pier } = g.places, p = g.player, bway = kerbWay(bar.kerb, bar.door);
+  const s = pier.start, e = pier.end, l = Math.hypot(s.x - e.x, s.z - e.z) || 1, ux = (s.x - e.x) / l, uz = (s.z - e.z) / l;
+  const road = (k, w) => ({ x: s.x + ux * k + uz * w, z: s.z + uz * k - ux * w });
+  const lot = bway(-10), watch = bway(-30), lp = bway(-11, -2.2), meet = road(2, -2), ap = road(2.4, -0.6), view = road(10, 32);
+
+  await g.wait(1);
+  g.setNight(0);
+  g.hud.card('Half Price', 'Tuesday afternoon');
+  await phone(g, ADRIANA, 'Nico. Lonnie is in my lot again, with his trunk open. He has a little sign now. "Beans. Half price. No questions." Somebody asked a question, and he said "see the sign".');
+  await phone(g, TONY, 'Do not buy anything. Do not look at him. I am coming.');
+  g.hud.card();
+  const coupe = propCar(g, lot, bar.kerb.h, GREEN, 'coupe'), lonnie = actor(g, 'dealer', lp, toward(lp, lot));
+  await reach(g, watch, '<b>Drive</b> to the <b>bar</b>. Park up the street: Lonnie must not see you.', { how: 'car', r: 7 });
+  p.locked = true;
+  if (p.car) p.car.speed = 0;
+  await say(g, '', 'Lonnie sold two bags to a man in a cardigan, shut the trunk on his sign, looked at his watch, and got in. He combed his hair in the mirror first. A man going to meet somebody.', 3.8);
+  await cut(g, () => { dismiss(g, lonnie); });
+  p.locked = false;
+  for (let tries = 0; ; tries++) {
+    if (!p.car) { g.hud.objective('Get in the <b>car</b>.'); await g.until(() => p.car); }
+    dispatch(g, coupe, coupe.pos, s, 9);
+    if (await tail(g, coupe, s, '<b>Follow</b> Lonnie\'s green coupe, and don\'t lose it. Not too close: he knows your car since Friday.')) break;
+    if (tries >= 1) { await say(g, TONY, 'Gone. He combed his hair for somebody. Nobody combs their hair for the sea, but they comb it for the pier.', 3.2); break; }
+    p.locked = true;
+    await say(g, '', 'Gone. Nico went back to the bar, and there was the green coupe again: Lonnie had come back for his sign.', 3.4);
+    await cut(g, () => { atWheel(g, watch); coupe.nav = null; coupe.pos.set(lot.x, 0, lot.z); coupe.heading = bar.kerb.h; coupe.speed = 0; coupe.sync?.(); });
+    p.locked = false;
+  }
+  p.locked = true;
+  const lonnie2 = actor(g, 'dealer', meet, toward(meet, ap)), agent = actor(g, 'agent', ap, toward(ap, meet));
+  await cut(g, () => { coupe.nav = null; const st = road(6, -4); coupe.pos.set(st.x, 0, st.z); coupe.speed = 0; coupe.sync?.(); atWheel(g, view); g.cam.fixed = null; });
+  await say(g, '', 'The foot of the pier. A man in a raincoat, with two coffees in paper cups. He gave one to Lonnie. Lonnie smelled it first, the way a man smells the competition.', 3.8);
+  await photograph(g, lonnie2, 'Lonnie Vask and the man in the raincoat', spot(p.pos, 0, 0));
+  g.cam.fixed = null;
+  await say(g, '', 'Too far to hear. But the raincoat was laughing, and writing something down.', 3);
+  await say(g, TONY, 'He is telling a fed about a robbery that was given back. With a coffee in his hand that he did not pay for. I need to talk to somebody.', 3.6);
+  await cut(g, () => { dismiss(g, lonnie2, agent); g.removeCar(coupe); g.cam.fixed = null; });
+  p.locked = false;
+  await passed(g, 'Street cred +');
+}
+
+// ---------- 4. Decaf ----------
+// The boss in therapy: do you punish a talker, or give him something better to do? It decides how the episode ends.
+
+async function decaf(g) {
+  const p = g.player, office = g.places.doors.find(d => d.name === "Dr. Vos's office");
+
+  await g.wait(1);
+  g.setNight(0);
+  g.hud.card('Decaf', "Wednesday, four o'clock");
+  await say(g, '', 'In the waiting room the coffee was decaf now. There was a little card by the pot. Nico read it three times and decided not to take it personally.');
+  g.hud.card();
+  await toMelfi(g, "Wednesday. Drive to <b>Dr. Vos's office</b>.");
+  await therapy(g, [
+    [TONY, 'There is a man telling a policeman about a robbery. The robbery was given back. Every cent. And a sack of beans.'],
+    [MELFI, 'Then what is there to tell?'],
+    [TONY, 'Nothing. That is what worries me. A man with nothing to tell makes something up, so he gets another coffee.'],
+    [MELFI, 'You sound as if you understand him.'],
+    [TONY, 'He lost a fight in front of his cousin. He wants to matter. I have a nephew like that. I have a whole crew like that.'],
+    [MELFI, 'So what do you do with a man who wants to matter?'],
+  ]);
+  const job = await choose(g, 'Lonnie Vask', ['Calm: give him a way out: carrying Fennimore\'s sacks, for wages, where everybody can see him (recommended)', 'Deal: put him out of the bean business, tonight']) === 0;
+  (g.choices ??= {}).lonnie = job ? 'job' : 'run';
+  await therapy(g, job ? [
+    [TONY, 'I give him a job. Honest work, in the open, for the man he tried to ruin. A man carrying sacks in daylight has nothing to whisper about.'],
+    [MELFI, 'And if he says no?'],
+    [TONY, 'Then he says no to my face, at the pier, and not to a raincoat.'],
+  ] : [
+    [TONY, 'I take his beans off him. All of them, tonight, at the pier where he fills his trunk. No beans, no business, no story.'],
+    [MELFI, 'And the policeman?'],
+    [TONY, 'The policeman gets a man with an empty trunk and a very boring evening.'],
+  ]);
+  if (p.car) g.leaveCar();
+  place(g, office.outside, SOUTH);
+  g.cam.fixed = null;
+  await fade(g, 0, 1);
+  p.locked = false;
+  await passed(g, 'Street cred +');
+}
+
+// ---------- 5. The Friday Round ----------
+// The Vask cousins scare Fennimore off his own round; the robbery was the family's, so the repair is too. Lose the tail,
+// and do not spill the delivery.
+
+async function fridayRound(g) {
+  const { bridge, diner } = g.places, p = g.player, shed = bridge.start, job = g.choices?.lonnie !== 'run', dway = kerbWay(diner.kerb, diner.door);
+  const fp = spot(shed, 4, 3), vanAt = spot(shed, -5, 1), stop = dway(-12), mp = dway(-11, -2.4);
+
+  await g.wait(1);
+  g.setNight(0);
+  g.hud.card('The Friday Round', 'Friday, eight in the morning');
+  await phone(g, FENNIMORE, 'Mr. Bellacosta. There is a green coupe outside my shed. It has been there since six. Skeet Vask is in it, eating my beans out of a bag. Raw. I am not doing the round today.');
+  await phone(g, TONY, 'You are doing the round, Otis. I am driving.');
+  g.hud.card();
+  const van = propCar(g, vanAt, 0, ROAST, 'van'), otis = extraAt(g, fp, toward(fp, vanAt), 'idle', FENNIMORE_LOOK);
+  await reach(g, shed, '<b>Drive</b> to Fennimore\'s shed by the <b>bridge</b>.', { r: 8 });
+  p.locked = true;
+  if (p.car) { p.car.speed = 0; g.leaveCar(); }
+  p.heading = toward(p.pos, fp);
+  frame(g, p.pos, fp, { dist: 4.8 });
+  await talk(g, [
+    [FENNIMORE, 'He followed me yesterday. All the way round. He did not do anything. He just ate beans at me, at every stop.', otis],
+    [TONY, job ? 'Today he follows me. Get in. And Otis: if Lonnie ever asks you for work, you think about it.' : 'Today he follows me. Get in. After tonight, nobody sells beans out of a trunk in this town.', p],
+    [FENNIMORE, 'The sacks are open at the top. For the smell. The customers like to smell it. Drive like there is a cake in the back.', otis],
+  ]);
+  g.cam.fixed = null;
+  const ride = follower(g, otis, { pace: 3 });
+  p.locked = false;
+  await wantCar(g, van, 'Get in Fennimore\'s brown <b>van</b>. Fennimore will follow.');
+  await shake(g, '<b>Lose the</b> green coupe. Skeet Vask is following the van.', { color: GREEN, kind: 'coupe' });
+  await say(g, FENNIMORE, 'He is gone. Look at that. Thirty years I drove this round, and nobody ever lost anybody in my van.', 3);
+  const load = careful(g, 'The sacks', 'A sack tipped over at the lights, and the van filled up with beans to the ankles. Fennimore swept them back with his hat, very slowly, looking at Nico.', () => {
+    van.pos.set(vanAt.x, 0, vanAt.z); van.heading = 0; van.speed = 0; van.sync?.();
+    outdoors(g);
+    if (p.car !== van) { if (p.car) g.leaveCar(); g.enterCar(van); }
+  });
+  await load.to(stop, '<b>Drive</b> the van to the <b>diner</b>, the first stop on the round. Gently: the sacks are open at the top.', van);
+  load.stop();
+  p.locked = true;
+  ride.on = false;
+  if (p.car) { p.car.speed = 0; g.leaveCar(); }
+  dismiss(g, otis);
+  const marg = extraAt(g, mp, toward(mp, p.pos)), otis2 = extraAt(g, spot(p.pos, 1.2, 0.6), toward(p.pos, mp), 'idle', FENNIMORE_LOOK);
+  frame(g, p.pos, mp, { dist: 4.8 });
+  const pay = g.choices?.cups !== 'tell';
+  await talk(g, [
+    [MARGUERITE, pay ? 'Otis. Mr. Bellacosta says your beans cost what the cheap ones cost now. Until Christmas. I did not ask why. I did not want to know why.' : 'Otis. I threw the cheap beans out. I opened a bag and there was a button in it. A button.', marg],
+    [FENNIMORE, 'Two sacks, Marguerite. Fresh Saturday. My new boy roasted them.', otis2],
+    [MARGUERITE, 'And who is driving your van now?', marg],
+    [TONY, 'His other new boy.', p],
+  ]);
+  await cut(g, () => { dismiss(g, marg, otis2); g.removeCar(van); atWheel(g, stop); g.cam.fixed = null; });
+  await say(g, TONY, job ? 'One stop back. Two to go. And Lonnie fills his trunk at the pier, Friday nights. Augie says ten o\'clock.' : 'One stop back. Two to go. And Lonnie fills his trunk at the pier, Friday nights. Ten o\'clock. I will be early.', 3.4);
+  p.locked = false;
+  await passed(g, 'Street cred +');
+}
+
+// ---------- 6. Stale Beans ----------
+// The stake-out where Lonnie fills his trunk ends the rival's business either way; at home Gina, a third owner of a coffee
+// bar, asks the question of the whole arc.
+
+async function staleBeans(g) {
+  const { pier } = g.places, p = g.player, job = g.choices?.lonnie !== 'run';
+  const s = pier.start, e = pier.end, l = Math.hypot(s.x - e.x, s.z - e.z) || 1, ux = (s.x - e.x) / l, uz = (s.z - e.z) / l;
+  const road = (k, w) => ({ x: s.x + ux * k + uz * w, z: s.z + uz * k - ux * w });
+  const hide = road(10, 30), cp = road(6, -4), lp = road(4.2, -2.4), NEED = 25;
+
+  await g.wait(1);
+  g.setNight(1);
+  g.hud.card('Stale Beans', 'Friday, half past nine');
+  await say(g, '', 'Every Friday at ten a fishing boat tied up at the pier, and a man handed Lonnie Vask whatever beans the boat had been carrying since spring. Nico went early.', 3.8);
+  g.hud.card();
+  await reach(g, hide, '<b>Drive</b> to the <b>pier</b>. Park on the sand road at the yellow marker, with your lights off.', { how: 'car', r: 6 });
+  // The stake-out: the clock only runs while he is at the marker and keeping still.
+  const m = g.addMarker(hide.x, hide.z, 6), t0 = g.time;
+  let kept = 0, last = g.time;
+  await g.until(() => {
+    const dt = Math.min(0.1, g.time - last); last = g.time;
+    const there = near(p.pos, hide, 6.4), still = there && (!p.car || Math.abs(p.car.speed) < 1.5);
+    if (still && !p.locked && !g.paused) kept += dt;
+    g.hud.objective(`${there ? '<b>Wait</b> at the yellow marker and keep still. Lonnie comes at ten.' : 'Back to the <b>yellow marker</b>, and wait there.'} &nbsp; <b>${clock(Math.max(0, Math.ceil(NEED - kept)))}</b>`);
+    return kept >= NEED || g.time - t0 > 150;
+  });
+  g.removeMarker(m);
+  g.hud.objective();
+  p.locked = true;
+  if (p.car) p.car.speed = 0;
+  const coupe = propCar(g, cp, toward(cp, s), GREEN, 'coupe');
+  const lonnie = actor(g, 'dealer', lp, toward(lp, hide));
+  await cut(g, () => { atWheel(g, hide); g.cam.fixed = null; });
+  await say(g, '', 'Ten o\'clock. The green coupe came down the sand road, and Lonnie got out and opened the trunk, and waited for a boat with his sign under his arm.', 3.6);
+  g.noHeat = true;
+  if (job) {
+    p.locked = false;
+    await reach(g, spot(lp, ux * 1.8, uz * 1.8), '<b>Walk</b> up to <b>Lonnie</b> at his trunk.', { r: 1.8, how: 'foot' });
+    p.locked = true;
+    p.heading = toward(p.pos, lp);
+    frame(g, p.pos, lp, { dist: 4.4 });
+    await talk(g, [
+      [LONNIE, 'Bellacosta. I have not done anything. I have not even done anything yet tonight.', lonnie],
+      [TONY, 'You had a coffee with a man in a raincoat. What did you tell him?', p],
+      [LONNIE, 'That you robbed the coffee man. He laughed. He said a robbery where the money goes back is called a Tuesday. Then he made me pay for my own coffee.', lonnie],
+      [TONY, 'Fennimore needs a man for sacks. Wages, Fridays, in the daylight. Everybody sees you. Nobody buys you coffee.', p],
+    ]);
+    const yes = await choose(g, 'Lonnie\'s way out', ['Deal: carry Fennimore\'s sacks, for wages (recommended)', 'Tell him to leave town instead']) === 0;
+    await talk(g, yes ? [
+      [LONNIE, '...Wages. Like a person. Can Skeet come? He eats the stock, but he lifts.', lonnie],
+      [TONY, 'Skeet can come. Skeet pays for what he eats. And the boat beans go in the sea.', p],
+    ] : [
+      [TONY, 'No. Leave town. Sell your stale beans in somebody else\'s.', p],
+      [LONNIE, 'There is nowhere else, Bellacosta. This is the only town I know the roads in. ...Fine. I will carry the sacks. Do not tell Skeet you asked twice.', lonnie],
+    ]);
+  } else {
+    p.locked = false;
+    await say(g, '', 'Lonnie saw the car on the sand road. He threw the sign in the trunk and drove, with the trunk lid going up and down like it was waving.', 3.4);
+    lonnie.group.visible = false;
+    if (!p.car) { g.hud.objective('Get in the <b>car</b>.'); await g.until(() => p.car); }
+    await runDown(g, coupe, '<b>Stop the</b> green coupe: ram it, or block its way. Lonnie is done selling beans.', { speed: 13 });
+    p.locked = true;
+    if (p.car) { p.car.speed = 0; g.leaveCar(); }
+    const a = { x: coupe.pos.x + Math.cos(coupe.heading) * 1.9, z: coupe.pos.z - Math.sin(coupe.heading) * 1.9 };
+    lonnie.group.position.set(a.x, groundAt(a.x, a.z), a.z); lonnie.group.rotation.y = toward(a, p.pos); lonnie.group.visible = true;
+    g.sfx?.carDoor();
+    frame(g, p.pos, a, { dist: 4.6 });
+    await talk(g, [
+      [LONNIE, 'All right! All right. Half the trunk came out on the bends anyway. There is a trail of beans from here to the pier. The gulls are going to be up all night.', lonnie],
+      [TONY, 'No more beans, Lonnie. No more trunk. And no more coffee with the raincoat.', p],
+      [LONNIE, 'He made me pay for my own coffee anyway. He said a robbery where the money goes back is called a Tuesday.', lonnie],
+    ]);
+  }
+  await cut(g, () => { dismiss(g, lonnie); g.removeCar(coupe); g.cam.fixed = null; });
+  g.noHeat = false;
+  g.pardon?.();
+  p.locked = false;
+  // Home, late. There is a bag of Fennimore's beans on the kitchen table, roasted on Saturday by Enzo.
+  const pay = g.choices?.cups !== 'tell';
+  await roomScene(g, inRoom(kitchen(g), [-3.6, 2.8], [-4, -1.5], 1.6, 1.15), q => ({
+    carmela: actor(g, 'carmela', roomSpot(q, -6.2, -1.5), EAST),
+    tony: actor(g, 'tony', roomSpot(q, -1.7, -1.5), WEST),
+  }), async cast => {
+    await talk(g, [
+      [CARMELA, 'Rosa says the diner is buying from Otis again. And the motor lodge. And Bianca. She says it is a miracle.', cast.carmela],
+      [TONY, pay ? 'It is not a miracle. It is the difference till Christmas. I am paying it.' : 'It is not a miracle. Somebody told them what was in the cheap bags.', cast.tony],
+      [CARMELA, 'And Lonnie Vask?', cast.carmela],
+      [TONY, job ? 'Carries sacks for Otis on Fridays. In the daylight.' : 'Lonnie Vask is out of the bean business.', cast.tony],
+      [CARMELA, 'Nico. You drove a coffee van. You paid for coffee bars that are not ours. Are we in the coffee business now?', cast.carmela],
+      [TONY, 'No. We are in the business of nobody robbing the man who sells you coffee. Including us.', cast.tony],
+      [CARMELA, 'Enzo roasted these. ...They are burnt. Make me one anyway.', cast.carmela],
+    ]);
+  }, { night: 1 });
+  homeAsTony(g, p.human);
+  await fade(g, 0, 1.2);
+  p.locked = false;
+  await passed(g, 'Episode thirty complete', 5000);
+}
+
 // ---------- The episodes ----------
 
 const EPISODES = [
@@ -10954,6 +11317,8 @@ const EPISODES = [
     titles: ['The Refund Desk', 'Coffee with the Raincoat', 'Two Opinions', 'The Decoy Box', 'The Last Claim', 'Paid in Full'] },
   { name: 'Episode 29', title: 'Full Price', missions: [mondayCoffee, beanVan, apronStrings, fridayFloat, hotBeans, fullPrice],
     titles: ['Monday Coffee', 'The Bean Van', 'Apron Strings', 'Friday Float', 'Hot Beans', 'Full Price'] },
+  { name: 'Episode 30', title: 'Stale Beans', missions: [saturdayRoast, coldCups, halfPrice, decaf, fridayRound, staleBeans],
+    titles: ['Saturday Roast', 'Cold Cups', 'Half Price', 'Decaf', 'The Friday Round', 'Stale Beans'] },
 ];
 
 // ---------- Medals, and a bonus goal on every mission ----------
@@ -11141,6 +11506,12 @@ const MEDALS = [
   [150, 210, 'quickLeg', 'Clear of the diner in 0:45', { leg: 'before anybody counts the sacks', secs: 45 }], // est.
   [150, 210, 'noGun', 'Lonnie gets fists, not bullets'], // est.
   [150, 210, 'cargo', 'Not one bean on the floor'], // est.
+  [150, 210, 'noStar', 'A quiet Saturday at the shed: no police'], // est.
+  [150, 210, 'noStar', 'Asking nicely: no police'], // est.
+  [150, 210, 'noStar', 'A quiet tail to the pier: no police'], // est.
+  [150, 210, 'noStar', 'A family matter: no police'], // est.
+  [150, 210, 'cargo', 'Not one sack spilt in the van'], // est.
+  [150, 210, 'noGun', 'Lonnie gets a way out, not a bullet'], // est.
 ];
 // The checks a bonus goal can make, all on what the game already keeps: stars (g.wanted), checkpoint returns (g.revived,
 // main.js), shots (g.shots, combat.js), passers-by he killed (Ped.killed, entities.js), cargo meters that failed (g.spills,
@@ -11577,7 +11948,7 @@ const HUBS = {
 const STARTS = {
   sitDown: 'satriale', fortySixLong: 'bing', theMotel: 'bing', complaints: 'bing', inThePaper: 'bing', didntHurtNobody: 'bing', figurehead: 'bing',
   theTail: 'melfi', denial: 'melfi', starterMotor: 'melfi', theBoard: 'melfi', nineteenSixtySeven: 'melfi', sundaes: 'melfi',
-  parkedOutside: 'melfi', fiftyMinutes: 'melfi', cameraShy: 'melfi', overtime: 'melfi', thePicture: 'melfi', fourteenYears: 'melfi', anythingAtAll: 'melfi', sponsor: 'melfi', benefitOfDoubt: 'melfi', negatives: 'melfi', twoUncles: 'melfi', breadAndButter: 'melfi', likeFather: 'melfi', winOrPlace: 'melfi', thirdParty: 'melfi', smallPrint: 'melfi', writersBlock: 'melfi', probation: 'melfi', severance: 'melfi', herOwnMoney: 'melfi', twoOpinions: 'melfi', apronStrings: 'melfi',
+  parkedOutside: 'melfi', fiftyMinutes: 'melfi', cameraShy: 'melfi', overtime: 'melfi', thePicture: 'melfi', fourteenYears: 'melfi', anythingAtAll: 'melfi', sponsor: 'melfi', benefitOfDoubt: 'melfi', negatives: 'melfi', twoUncles: 'melfi', breadAndButter: 'melfi', likeFather: 'melfi', winOrPlace: 'melfi', thirdParty: 'melfi', smallPrint: 'melfi', writersBlock: 'melfi', probation: 'melfi', severance: 'melfi', herOwnMoney: 'melfi', twoOpinions: 'melfi', apronStrings: 'melfi', decaf: 'melfi',
   farEastPacific: 'kates',
 };
 // Who a job's first scenes put in the street. Their skins are painted while he is on his way to its marker, one every half
@@ -11612,6 +11983,7 @@ const CAST = new Map([
   [silentPartner, [ROSA_LOOK, 'trucker']], [dunleavyBoys, ['trucker', 'kolar']], [littleBook, ['kolar']], [openingHours, ['trucker', 'kolar', 'carmela', ROSA_LOOK]], [cleanMoney, ['carmela', 'tony']],
   [refundDesk, ['tony', 'paulie']], [coffeeRaincoat, [PIKE_LOOK, 'agent']], [decoyBox, ['paulie', 'agent']], [lastClaim, [PIKE_LOOK, 'christopher']], [paidInFull, [PIKE_LOOK, 'carmela', 'tony']],
   [mondayCoffee, ['carmela', 'christopher', FENNIMORE_LOOK]], [beanVan, ['christopher']], [fridayFloat, ['agent']], [hotBeans, ['christopher', 'dealer', 'trucker']], [fullPrice, ['christopher', FENNIMORE_LOOK, 'carmela', 'tony']],
+  [saturdayRoast, [FENNIMORE_LOOK, 'christopher']], [coldCups, ['adriana']], [halfPrice, ['dealer', 'agent']], [fridayRound, [FENNIMORE_LOOK]], [staleBeans, ['dealer', 'carmela', 'tony']],
 ]);
 // These follow straight on from the one before: the story does not stop between them.
 const CHAIN = new Set(['fredPeters', 'homeSick', 'theStakeout', 'theInterview', 'oneFace', 'theStreet', 'theRunway', 'ridelandSunday', 'closingTime', 'theBradbury']);
