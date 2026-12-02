@@ -57,6 +57,7 @@ const BIOS = {
   'Desmond Pike': 'Claims adjuster. Takes a third of everything',
   'Otis Fennimore': 'Roasts the beans for every coffee bar in Port Paloma', 'Lonnie Vask': 'Drinks at the bar. Thinks a thing on a table is anybody\'s',
   'Marguerite Pell': 'Runs the diner. Buys her beans by the sack', 'Wes Odum': 'Keeps the motor lodge office, and the coffee on all night',
+  'Ambrose Teel': 'Skipper of the Merry Gull. Fishes, when he has a minute', 'Pip Garrow': 'Deckhand on the Merry Gull. Nails up the bills',
   ...HEAT_BIOS,
 };
 const introduce = (g, who) => {
@@ -11256,6 +11257,369 @@ async function staleBeans(g) {
   await passed(g, 'Episode thirty complete', 5000);
 }
 
+// ========== Episode 31: Boat Beans ==========
+// After Stale Beans the fishing boat that brought Lonnie his beans still ties up at the pier, and its skipper wants paying
+// for the spring. He says the Bellacostas took over Lonnie's customers, so they took over his debts. Every line is written for the game.
+
+const TEEL = 'Ambrose Teel', PIP = 'Pip Garrow';
+const TEEL_LOOK = { jacket: 0x1f2f4a, shirt: 0xd9c7a0, sleeves: 'long', pants: 0x3a2a1c, hair: 0x9a9690, hairMesh: 'buzzed', stubble: 0.7, bulk: 1.2, age: 0.55 };
+
+// ---------- 1. The Bill ----------
+// A creditor who cannot find Lonnie goes after the people who ended his business. Nico protects Fennimore's name, and
+// finds out first, as always: the man with the hammer knows who sent him.
+
+async function theBill(g) {
+  const { bridge } = g.places, p = g.player, shed = bridge.start, job = g.choices?.lonnie !== 'run';
+  const fp = spot(shed, 4, 3), door = spot(shed, 2.6, 1.6), pp = spot(shed, 1.2, 4.4);
+
+  await g.wait(1);
+  g.setNight(0);
+  g.hud.card('The Bill', 'Monday, seven in the morning');
+  await phone(g, FENNIMORE, 'Mr. Bellacosta. Somebody nailed a bill to my door. It says the Bellacostas owe forty sacks. The man who nailed it is still here, on my step, eating a sandwich.');
+  await phone(g, TONY, 'Let him finish the sandwich. I am coming.');
+  g.hud.card();
+  const otis = extraAt(g, fp, toward(fp, door), 'idle', FENNIMORE_LOOK), pip = extraAt(g, pp, toward(pp, door));
+  await reach(g, shed, '<b>Drive</b> to Fennimore\'s shed by the <b>bridge</b>.', { r: 8 });
+  p.locked = true;
+  if (p.car) { p.car.speed = 0; g.leaveCar(); }
+  p.heading = toward(p.pos, fp);
+  frame(g, p.pos, fp, { dist: 4.8 });
+  await talk(g, [
+    [FENNIMORE, job
+      ? 'His name is Pip. He works on a boat. He says Lonnie owes his skipper for the spring, and Lonnie carries my sacks now, so I have Lonnie\'s debts. I have never had so many things.'
+      : 'His name is Pip. He works on a boat. He says Lonnie owed his skipper for the spring, and you put Lonnie out of business, so you have Lonnie\'s debts.', otis],
+    [TONY, 'That is not how debts work.', p],
+    [FENNIMORE, 'I said that. He said it is how boats work.', otis],
+    [TONY, 'First the bill comes down. My name does not hang on your door.', p],
+  ]);
+  g.cam.fixed = null;
+  p.locked = false;
+  await reach(g, door, '<b>Walk</b> to the shed door: the yellow marker.', { r: 1.6, how: 'foot' });
+  p.locked = true;
+  p.heading = toward(p.pos, fp);
+  p.human.play('interact', 'idle');
+  await holdF(g, 'Pull the bill off Fennimore\'s door', 2);
+  g.sfx?.click();
+  await say(g, '', '"BELLACOSTA OWES FORTY SACKS. PAY THE MERRY GULL, AT THE PIER. A. TEEL." Four nails, for one piece of paper. A man who meant it.', 3.8);
+  await say(g, '', 'Pip looked at the bill in Nico\'s hand, then at his hammer, then at the bridge, and chose the bridge.', 3.2);
+  fistsOnly(g, true);
+  g.noHeat = true;
+  const runner = g.addNpc(pip, { health: 500, ai: 'flee', cash: 0, stays: true });
+  runner.threat = p.pos.clone();
+  const found = quarry(g, runner);
+  p.locked = false;
+  g.hud.objective('<b>Chase down</b> Pip Garrow: he ran. Follow the <b>yellow arrow</b>.');
+  // A deckhand is quick on a boat and slow on a road: boxed in, or out of breath, he gives up once Nico is on him.
+  let mark = { x: runner.pos.x, z: runner.pos.z }, still = g.time;
+  const t0 = g.time;
+  await g.until(() => {
+    const d = Math.hypot(runner.pos.x - p.pos.x, runner.pos.z - p.pos.z);
+    if (Math.hypot(runner.pos.x - mark.x, runner.pos.z - mark.z) > 1.5) { mark = { x: runner.pos.x, z: runner.pos.z }; still = g.time; }
+    return runner.health < 500 || (!p.car && d < 2.5) || (d < 12 && g.time - still > 5) || (d < 30 && g.time - t0 > 100);
+  });
+  found();
+  g.hud.objective();
+  g.removeNpc(pip);
+  fistsOnly(g, false);
+  p.locked = true;
+  if (p.car) { p.car.speed = 0; g.leaveCar(); }
+  approach(g, pip, 1.2);
+  frame(g, p.pos, pip.group.position, { dist: 4.2, height: 1.3, lift: 0.5 });
+  await talk(g, [
+    [PIP, 'All right! I only nail them. I do not write them. Captain Teel writes them. He has lovely handwriting for a man with one thumb.', pip],
+    [TONY, 'Where is his boat?', p],
+    [PIP, 'The Merry Gull. She ties up at the pier on Tuesday nights, to unload. Fish. Mostly fish. Do not come on Tuesday night.', pip],
+    [TONY, 'Why not?', p],
+    [PIP, 'Because then you would see the part that is not fish. ...I did not say that. I am a nailer.', pip],
+  ]);
+  await cut(g, () => { dismiss(g, pip, otis); g.cam.fixed = null; });
+  g.noHeat = false;
+  g.pardon?.();
+  await say(g, TONY, 'Tuesday night, then. I always wanted to see a fish that is not a fish.', 3);
+  p.locked = false;
+  await passed(g, 'Street cred +');
+}
+
+// ---------- 2. Low Water ----------
+// The informant theme turned round: the raincoat is not watching the family, he is watching the boat. Nico sees it for
+// himself, without being seen by the patrol that is watching too.
+
+async function lowWater(g) {
+  const { pier } = g.places, p = g.player, s = pier.start, e = pier.end, l = Math.hypot(s.x - e.x, s.z - e.z) || 1;
+  const ux = (s.x - e.x) / l, uz = (s.z - e.z) / l, road = (k, w) => ({ x: s.x + ux * k + uz * w, z: s.z + uz * k - ux * w });
+  const look = between(s, e, 0.3), tp = between(s, e, 0.72);
+
+  await g.wait(1);
+  g.setNight(1);
+  g.hud.card('Low Water', 'Tuesday, eleven at night');
+  await say(g, '', 'Low water, no moon. A fishing boat with no lights on came round the point and tied up at the end of the pier, the way a man comes home late and takes his shoes off at the door.', 3.8);
+  g.hud.card();
+  const teel = extraAt(g, tp, toward(tp, e), 'idle', TEEL_LOOK);
+  const crates = [0.9, -0.9].map(w => { const c = spot(tp, uz * w - ux * 1.2, -ux * w - uz * 1.2), m = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.4, 0.45), new THREE.MeshLambertMaterial({ color: 0x8a6a3a })); m.position.set(c.x, groundAt(c.x, c.z) + 0.2, c.z); g.track(m); return m; });
+  await reach(g, s, '<b>Drive</b> to the <b>pier</b>, and leave the car at the foot of the boards.', { how: 'car', r: 8 });
+  p.locked = true;
+  if (p.car) { p.car.speed = 0; g.leaveCar(); }
+  await say(g, '', 'He had one foot on the boards when headlamps came round the bend in the sand road. Somebody else was keeping an eye on the boat tonight.', 3.4);
+  p.locked = false;
+  await headlamps(g, road(10, 60), road(10, -60), 'Headlamps on the sand road: the patrol car. <b>Keep still</b> until it has gone by.',
+    'The patrol car slowed, and a torch found a man on a pier at night with no fishing rod. That is not how it went. Again.');
+  await reach(g, look, '<b>Walk</b> out along the pier to the yellow marker, quietly. The boat is at the far end.', { r: 2.2, how: 'foot' });
+  p.locked = true;
+  p.heading = toward(p.pos, tp);
+  await say(g, '', 'A big man in a pea jacket, handing crates up off the boat. FRESH FISH, the crates said. Fresh fish does not clink.', 3.4);
+  await photograph(g, teel, 'Captain Teel and his "fish" crates', spot(p.pos, 0, 0));
+  g.cam.fixed = null;
+  await say(g, TONY, 'Cigarettes. He is not a fisherman who smuggles. He is a smuggler who fishes, when he has a minute.', 3.4);
+  p.locked = false;
+  await reach(g, s, '<b>Walk</b> back to your car, quietly.', { r: 4, how: 'foot' });
+  p.locked = true;
+  await say(g, '', 'Forty sacks of beans, he thought, on the way home. A man with a hold full of cigarettes, worried about forty sacks of beans. Some men just like to be owed.', 3.6);
+  await cut(g, () => { dismiss(g, teel); for (const m of crates) g.untrack(m); g.cam.fixed = null; });
+  p.locked = false;
+  await passed(g, 'Street cred +');
+}
+
+// ---------- 3. Forty Sacks ----------
+// The boss in therapy, family against business: pay another man's debt to keep the peace, or let the nephew who wants to
+// be made carry the message. It decides how the episode ends.
+
+async function fortySacks(g) {
+  const p = g.player, office = g.places.doors.find(d => d.name === "Dr. Vos's office");
+
+  await g.wait(1);
+  g.setNight(0);
+  g.hud.card('Forty Sacks', "Wednesday, four o'clock");
+  await say(g, '', 'In the waiting room somebody had left a fishing magazine open at a page about knots. Nico tied one in the corner of it without meaning to.');
+  g.hud.card();
+  await toMelfi(g, "Wednesday. Drive to <b>Dr. Vos's office</b>.");
+  await therapy(g, [
+    [TONY, 'A fisherman wants paying for forty sacks of beans. Not my beans. Not my debt. He nails it to doors.'],
+    [MELFI, 'Whose debt is it?'],
+    [TONY, 'A man I put out of the bean business. The fisherman says that means I inherited him. Like a clock. Or a cousin.'],
+    [MELFI, 'You sound as though part of you agrees with him.'],
+    [TONY, 'Part of me always agrees. That part is expensive. And my nephew wants to go down to the pier and tell the fisherman something. He has been practising it in the car.'],
+    [MELFI, 'What would it mean to you, to let him?'],
+  ]);
+  const pay = await choose(g, 'Captain Teel', ['Calm: pay for the forty sacks, and close the account for good (recommended)', 'Deal: let Enzo carry the message, with you behind him']) === 0;
+  (g.choices ??= {}).teel = pay ? 'pay' : 'enzo';
+  await therapy(g, pay ? [
+    [TONY, 'I pay it. Forty sacks is cheaper than a war with a boat. And then nobody nails anything to anybody.'],
+    [MELFI, 'Even though it is not yours.'],
+    [TONY, 'Most of what I pay for is not mine. That is the job.'],
+  ] : [
+    [TONY, 'I let Enzo tell him. He has a speech, on a card. I stand behind him, and if the speech goes wrong, I am the second half of it.'],
+    [MELFI, 'And if it goes right?'],
+    [TONY, 'Then I will need something new to worry about. I will find something. I always find something.'],
+  ]);
+  if (p.car) g.leaveCar();
+  place(g, office.outside, SOUTH);
+  g.cam.fixed = null;
+  await fade(g, 0, 1);
+  p.locked = false;
+  await passed(g, 'Street cred +');
+}
+
+// ---------- 4. Skeet's Run ----------
+// The rival crew's last loyal man tries to pay the boat with Fennimore's sacks. The van is the coffee man's living:
+// stop it, and bring it home gently.
+
+async function skeetsRun(g) {
+  const { bridge } = g.places, p = g.player, shed = bridge.start, pay = g.choices?.teel !== 'enzo';
+  const fp = spot(shed, 4, 3), vanAt = spot(shed, -5, 1);
+
+  await g.wait(1);
+  g.setNight(0);
+  g.hud.card("Skeet's Run", 'Thursday, eleven in the morning');
+  await phone(g, FENNIMORE, 'Mr. Bellacosta. Skeet Vask is in my van. With all of Saturday\'s sacks. He says he is paying his cousin\'s debts to the boat.');
+  await phone(g, TONY, 'Keep him talking.');
+  await phone(g, FENNIMORE, 'He does not talk. He eats. He is looking for the starter. He has found the starter.');
+  g.hud.card();
+  const van = propCar(g, vanAt, 0, ROAST, 'van'), otis = extraAt(g, fp, toward(fp, vanAt), 'idle', FENNIMORE_LOOK);
+  await reach(g, shed, '<b>Drive</b> to Fennimore\'s shed by the <b>bridge</b>.', { how: 'car', r: 10 });
+  p.locked = true;
+  if (p.car) p.car.speed = 0;
+  await say(g, '', 'The brown van coughed, lurched, and went out of the yard with its back doors swinging and Fennimore running after it in his apron.', 3.6);
+  dismiss(g, otis);
+  p.locked = false;
+  if (!p.car) { g.hud.objective('Get in the <b>car</b>.'); await g.until(() => p.car); }
+  g.noHeat = true;
+  await runDown(g, van, '<b>Stop the</b> brown van: ram it, or block its way. Skeet Vask has Fennimore\'s sacks.', { speed: 12 });
+  p.locked = true;
+  if (p.car) { p.car.speed = 0; g.leaveCar(); }
+  const back = { x: van.pos.x, z: van.pos.z, h: van.heading };
+  const a = { x: van.pos.x + Math.cos(van.heading) * 1.9, z: van.pos.z - Math.sin(van.heading) * 1.9 }, skeet = actor(g, 'trucker', a, toward(a, p.pos));
+  g.sfx?.carDoor();
+  frame(g, p.pos, a, { dist: 4.6 });
+  await talk(g, [
+    [SKEET, 'I was taking it to the boat. Teel takes sacks for debts. Lonnie owed. Lonnie is family. ...I ate a bit of the debt on the way.', skeet],
+    [TONY, 'Fennimore\'s sacks pay Fennimore. Your cousin\'s debts are your cousin\'s. And Teel is my problem now. Walk home, Skeet.', p],
+    [SKEET, 'It is far.', skeet],
+    [TONY, 'Then you will have time to think about it.', p],
+  ]);
+  await cut(g, () => { dismiss(g, skeet); g.cam.fixed = null; });
+  g.noHeat = false;
+  g.pardon?.();
+  p.locked = false;
+  await wantCar(g, van, 'Get in Fennimore\'s brown <b>van</b>, and take it home.');
+  const load = careful(g, 'The sacks', 'A sack slid out of the open back doors at the lights and burst in the road. Pigeons came from three streets away. Nico went back for the van.', () => {
+    van.pos.set(back.x, 0, back.z); van.heading = back.h; van.speed = 0; van.sync?.();
+    outdoors(g);
+    if (p.car !== van) { if (p.car) g.leaveCar(); g.enterCar(van); }
+  });
+  await load.to(vanAt, '<b>Drive</b> the van back to Fennimore\'s shed by the <b>bridge</b>. Gently: the back doors do not shut.', van);
+  load.stop();
+  p.locked = true;
+  if (p.car) { p.car.speed = 0; g.leaveCar(); }
+  const otis2 = extraAt(g, fp, toward(fp, p.pos), 'idle', FENNIMORE_LOOK);
+  p.heading = toward(p.pos, fp);
+  frame(g, p.pos, fp, { dist: 4.8 });
+  await talk(g, [
+    [FENNIMORE, 'My van. My sacks. He ate one? A whole sack?', otis2],
+    [TONY, 'Most of one. Raw.', p],
+    [FENNIMORE, 'That man is going to have a very long afternoon.', otis2],
+    [TONY, pay ? 'Teel gets paid tomorrow, Otis. By me. Not in your beans.' : 'Teel gets a message tomorrow. From Enzo. He has been practising.', p],
+  ]);
+  await cut(g, () => { dismiss(g, otis2); g.removeCar(van); atWheel(g, { x: vanAt.x, z: vanAt.z, h: 0 }); g.cam.fixed = null; });
+  p.locked = false;
+  await passed(g, 'Street cred +');
+}
+
+// ---------- 5. Cast Off ----------
+// The boat's timetable is the clock. The settlement is money or knowledge, and Forty Sacks decided who does the talking.
+
+async function castOff(g) {
+  const { pier } = g.places, p = g.player, pay = g.choices?.teel !== 'enzo';
+  const s = pier.start, e = pier.end, l = Math.hypot(s.x - e.x, s.z - e.z) || 1, ux = (s.x - e.x) / l, uz = (s.z - e.z) / l;
+  const road = (k, w) => ({ x: s.x + ux * k + uz * w, z: s.z + uz * k - ux * w });
+  const tp = road(2, -2), stand = road(3.6, -0.6), ep = road(4.2, 0.9);
+
+  await g.wait(1);
+  g.setNight(0);
+  g.hud.card('Cast Off', 'Friday, half past eleven');
+  if (pay) {
+    await phone(g, PAULIE, 'Nico. The fishing boat goes at noon, back up the coast. If you are paying the man, you pay him before he goes, or you pay him Tuesday with interest.');
+    await phone(g, TONY, 'I have the envelope. I am going.');
+  } else {
+    await phone(g, CHRIS, 'Uncle Nico. I am at the pier. The boat goes at noon. I have the speech on a card. I am not going to read the card.');
+    await phone(g, TONY, 'Do not say one word until I am standing behind you.');
+  }
+  g.hud.card();
+  const teel = extraAt(g, tp, toward(tp, stand), 'idle', TEEL_LOOK), enzo = pay ? null : actor(g, 'christopher', ep, toward(ep, tp));
+  const late = !await against(g, s, pay ? '<b>Drive</b> to the <b>pier</b> before the boat casts off at noon. You have the envelope.' : '<b>Drive</b> to the <b>pier</b> before the boat casts off at noon. Enzo is waiting.', 90, { r: 8 });
+  if (late) {
+    await say(g, '', 'Noon. A boat engine coughed at the end of the pier. Then it coughed again, and stopped. The Merry Gull did not start on the first try, or the second.', 3.6);
+    await reach(g, s, '<b>Drive</b> to the <b>pier</b>.', { how: 'car', r: 8 });
+  }
+  p.locked = true;
+  place(g, stand, toward(stand, tp));
+  frame(g, p.pos, tp, { dist: 4.8 });
+  await talk(g, pay ? [
+    [TEEL, 'Bellacosta. You came yourself. Most men send the money with a boy.', teel],
+    [TONY, 'I am not paying because I owe you. I am paying so you stop nailing things to my friends.', p],
+    [TEEL, 'Forty sacks is forty sacks, whatever the reason.', teel],
+  ] : [
+    [CHRIS, 'Captain Teel. My name is Enzo Ricci, and I am here to tell you that the Bellacostas do not... that we do not inherit people.', enzo],
+    [TEEL, 'That is the speech?', teel],
+    [CHRIS, 'There was more on the card.', enzo],
+    [TONY, 'There was. Read him the part about the boat.', p],
+  ]);
+  const settle = await choose(g, 'Captain Teel', [
+    pay ? 'Respect: forty sacks\' worth, and he never ties up at this pier again (recommended)' : 'Respect: the boat never ties up here again, and the debt goes with it (recommended)',
+    'Show him Tuesday night\'s photographs',
+  ]) === 0;
+  (g.choices ??= {}).boat = settle ? 'settle' : 'photos';
+  await talk(g, settle ? (pay ? [
+    [TONY, 'Here. Forty sacks. Count it on your boat. And find yourself another pier.', p],
+    [TEEL, 'There is a pier up the coast. Smaller. The fish are worse. ...All right, Bellacosta.', teel],
+  ] : [
+    [CHRIS, 'The boat goes, and it does not come back, and nobody owes anybody. That is the message.', enzo],
+    [TEEL, 'From who?', teel],
+    [CHRIS, 'From me. ...From us.', enzo],
+    [TEEL, 'All right, Enzo Ricci. All right.', teel],
+  ]) : [
+    [TONY, 'Tuesday night. You, on the boards, carrying fish that clink. I was not the only one watching. The other man has a better camera.', p],
+    [TEEL, '...The raincoat?', teel],
+    [TONY, 'Forget the forty sacks, and go now, and go far, and maybe he never finds you.', p],
+    [TEEL, 'Pip! Cast off! Pip!', teel],
+  ]);
+  if (enzo) await say(g, CHRIS, 'I did not read the card, Uncle Nico. I only looked at it twice.', 3);
+  await cut(g, () => { dismiss(g, teel, ...(enzo ? [enzo] : [])); g.cam.fixed = null; });
+  await say(g, '', 'The Merry Gull went out past the point with its nets up and its lights off, and did not look back. Boats never do. It is what Nico liked about them.', 3.6);
+  p.locked = false;
+  await passed(g, 'Street cred +');
+}
+
+// ---------- 6. Boat Beans ----------
+// The arc closes where Full Price began, at Bean Scene, with the fed paying full price; at home Gina asks the
+// family-against-business question about debts.
+
+async function boatBeans(g) {
+  const { cafe } = g.places, p = g.player, way = kerbWay(cafe.kerb, cafe.door), pay = g.choices?.teel !== 'enzo', settle = g.choices?.boat !== 'photos';
+  const kerb = way(-14), stand = way(-0.8, -0.8), gp = way(0.8, -2.6), ep = way(2.4, -2.6), ap = way(10.6, -2.4), by = way(9.2, -1.2);
+  const tables = [way(-7, -2), way(6, -2.2), way(9.5, -1.8)];
+  const served = [
+    'Two bus drivers, two coffees, both black. Enzo had got them right. Nico checked twice, and then once more, out of respect.',
+    'A lady with a small dog. The dog had a saucer of milk. Enzo had drawn a heart on it, which the dog did not notice and the lady did.',
+    'The last table. A raincoat over the back of the chair, and under it a man who looked as if he had spent the night on a boat.',
+  ];
+
+  await g.wait(1);
+  g.setNight(0);
+  g.hud.card('Boat Beans', 'Friday morning, a week later');
+  await say(g, '', 'A week later the fishing boat was a long way up the coast, and the town drank Fennimore\'s beans again. Gina was a waitress short, so Nico had an apron on.', 3.6);
+  g.hud.card();
+  const gina = actor(g, 'carmela', gp, toward(gp, stand)), enzo = actor(g, 'christopher', ep, toward(ep, stand)), agent = actor(g, 'agent', ap, toward(ap, tables[2]));
+  await reach(g, kerb, '<b>Drive</b> to <b>Bean Scene</b>, the coffee bar. Gina needs a hand.', { r: 8 });
+  p.locked = true;
+  place(g, stand, toward(stand, gp), kerb);
+  frame(g, p.pos, ep, { dist: 4.8 });
+  await talk(g, [
+    [CARMELA, 'Three tables on the terrace. Enzo made the coffees. Do not ask him what he put in them, just carry them.', gina],
+    [CHRIS, 'Uncle Nico. Table three is the raincoat. He asked for you. He said "the tall one in the apron".', enzo],
+    [TONY, 'We are a short family. Give me the tray.', p],
+  ]);
+  g.cam.fixed = null;
+  p.locked = false;
+  await rounds(g, tables, '<b>Walk</b> the coffees out to the tables on the terrace: the yellow markers.', async k => {
+    p.locked = true;
+    p.human.play?.('pickup', 'idle');
+    await say(g, '', served[k], 3.6);
+    p.locked = false;
+  }, { r: 1.4 });
+  p.locked = true;
+  await cut(g, () => { place(g, by, toward(by, ap)); frame(g, p.pos, ap, { dist: 4.4 }); });
+  await talk(g, [
+    [AGENT, 'Mr. Bellacosta. I was up all night on a fishing boat up the coast. It smelled of fish, and of four hundred cartons of cigarettes.', agent],
+    [TONY, 'I am sorry to hear about your night.', p],
+    [AGENT, settle
+      ? (pay ? 'There were forty sacks of beans in the hold too. Paid for. The captain had a receipt with your name on it, in lovely handwriting.' : 'The captain said a young man had made him a speech. He said it was the worst speech he ever heard, and that he left anyway.')
+      : 'The captain was very nervous. He kept saying "the raincoat" in his sleep. I do not know who told him about me. I would like to send them a card.', agent],
+    [TONY, 'The coffee is full price.', p],
+    [AGENT, 'I always pay full price, Mr. Bellacosta. It is the one thing about me nobody writes down.', agent],
+  ]);
+  await cut(g, () => { dismiss(g, gina, enzo, agent); g.cam.fixed = null; });
+  p.locked = false;
+  // Home, late. The apron is folded on the kitchen chair.
+  await roomScene(g, inRoom(kitchen(g), [-3.6, 2.8], [-4, -1.5], 1.6, 1.15), q => ({
+    carmela: actor(g, 'carmela', roomSpot(q, -6.2, -1.5), EAST),
+    tony: actor(g, 'tony', roomSpot(q, -1.7, -1.5), WEST),
+  }), async cast => {
+    await talk(g, [
+      [CARMELA, 'Rosa says you served the raincoat this morning. With a saucer. She says you have never once given me a saucer.', cast.carmela],
+      [TONY, 'He paid full price.', cast.tony],
+      [CARMELA, pay ? 'And Bianca says you paid a fisherman for beans we never bought.' : 'And Bianca says Enzo made a speech on the pier, and a whole boat left.', cast.carmela],
+      [TONY, pay ? 'I paid for quiet. This month it came in sacks.' : 'He made half a speech. The other half was me, standing behind him.', cast.tony],
+      [CARMELA, 'Nico. Lonnie\'s debts. Fennimore\'s van. A fisherman\'s beans. What does this house owe, and to who?', cast.carmela],
+      [TONY, 'This house owes nobody. Outside it, everybody owes everybody a little. The trick is being the one who knows the sums.', cast.tony],
+      [CARMELA, 'Then do the sums on the dishes. They have been waiting since Tuesday.', cast.carmela],
+    ]);
+  }, { night: 1 });
+  homeAsTony(g, p.human);
+  await fade(g, 0, 1.2);
+  p.locked = false;
+  await passed(g, 'Episode thirty-one complete', 5000);
+}
+
 // ---------- The episodes ----------
 
 const EPISODES = [
@@ -11319,6 +11683,8 @@ const EPISODES = [
     titles: ['Monday Coffee', 'The Bean Van', 'Apron Strings', 'Friday Float', 'Hot Beans', 'Full Price'] },
   { name: 'Episode 30', title: 'Stale Beans', missions: [saturdayRoast, coldCups, halfPrice, decaf, fridayRound, staleBeans],
     titles: ['Saturday Roast', 'Cold Cups', 'Half Price', 'Decaf', 'The Friday Round', 'Stale Beans'] },
+  { name: 'Episode 31', title: 'Boat Beans', missions: [theBill, lowWater, fortySacks, skeetsRun, castOff, boatBeans],
+    titles: ['The Bill', 'Low Water', 'Forty Sacks', "Skeet's Run", 'Cast Off', 'Boat Beans'] },
 ];
 
 // ---------- Medals, and a bonus goal on every mission ----------
@@ -11512,6 +11878,12 @@ const MEDALS = [
   [150, 210, 'noStar', 'A family matter: no police'], // est.
   [150, 210, 'cargo', 'Not one sack spilt in the van'], // est.
   [150, 210, 'noGun', 'Lonnie gets a way out, not a bullet'], // est.
+  [150, 210, 'noGun', 'Pip gets caught, not shot'], // est.
+  [150, 210, 'noStar', 'A quiet night at the pier: no police'], // est.
+  [150, 210, 'noStar', 'A family matter: no police'], // est.
+  [150, 210, 'cargo', 'Not one sack out of the back doors'], // est.
+  [150, 210, 'quickLeg', 'At the pier in 1:15', { leg: 'before the boat casts off', secs: 75 }], // est.
+  [150, 210, 'noStar', 'Full price for the raincoat: no police'], // est.
 ];
 // The checks a bonus goal can make, all on what the game already keeps: stars (g.wanted), checkpoint returns (g.revived,
 // main.js), shots (g.shots, combat.js), passers-by he killed (Ped.killed, entities.js), cargo meters that failed (g.spills,
@@ -11948,7 +12320,7 @@ const HUBS = {
 const STARTS = {
   sitDown: 'satriale', fortySixLong: 'bing', theMotel: 'bing', complaints: 'bing', inThePaper: 'bing', didntHurtNobody: 'bing', figurehead: 'bing',
   theTail: 'melfi', denial: 'melfi', starterMotor: 'melfi', theBoard: 'melfi', nineteenSixtySeven: 'melfi', sundaes: 'melfi',
-  parkedOutside: 'melfi', fiftyMinutes: 'melfi', cameraShy: 'melfi', overtime: 'melfi', thePicture: 'melfi', fourteenYears: 'melfi', anythingAtAll: 'melfi', sponsor: 'melfi', benefitOfDoubt: 'melfi', negatives: 'melfi', twoUncles: 'melfi', breadAndButter: 'melfi', likeFather: 'melfi', winOrPlace: 'melfi', thirdParty: 'melfi', smallPrint: 'melfi', writersBlock: 'melfi', probation: 'melfi', severance: 'melfi', herOwnMoney: 'melfi', twoOpinions: 'melfi', apronStrings: 'melfi', decaf: 'melfi',
+  parkedOutside: 'melfi', fiftyMinutes: 'melfi', cameraShy: 'melfi', overtime: 'melfi', thePicture: 'melfi', fourteenYears: 'melfi', anythingAtAll: 'melfi', sponsor: 'melfi', benefitOfDoubt: 'melfi', negatives: 'melfi', twoUncles: 'melfi', breadAndButter: 'melfi', likeFather: 'melfi', winOrPlace: 'melfi', thirdParty: 'melfi', smallPrint: 'melfi', writersBlock: 'melfi', probation: 'melfi', severance: 'melfi', herOwnMoney: 'melfi', twoOpinions: 'melfi', apronStrings: 'melfi', decaf: 'melfi', fortySacks: 'melfi',
   farEastPacific: 'kates',
 };
 // Who a job's first scenes put in the street. Their skins are painted while he is on his way to its marker, one every half
@@ -11984,6 +12356,7 @@ const CAST = new Map([
   [refundDesk, ['tony', 'paulie']], [coffeeRaincoat, [PIKE_LOOK, 'agent']], [decoyBox, ['paulie', 'agent']], [lastClaim, [PIKE_LOOK, 'christopher']], [paidInFull, [PIKE_LOOK, 'carmela', 'tony']],
   [mondayCoffee, ['carmela', 'christopher', FENNIMORE_LOOK]], [beanVan, ['christopher']], [fridayFloat, ['agent']], [hotBeans, ['christopher', 'dealer', 'trucker']], [fullPrice, ['christopher', FENNIMORE_LOOK, 'carmela', 'tony']],
   [saturdayRoast, [FENNIMORE_LOOK, 'christopher']], [coldCups, ['adriana']], [halfPrice, ['dealer', 'agent']], [fridayRound, [FENNIMORE_LOOK]], [staleBeans, ['dealer', 'carmela', 'tony']],
+  [theBill, [FENNIMORE_LOOK]], [lowWater, [TEEL_LOOK]], [skeetsRun, [FENNIMORE_LOOK, 'trucker']], [castOff, [TEEL_LOOK, 'christopher']], [boatBeans, ['carmela', 'christopher', 'agent', 'tony']],
 ]);
 // These follow straight on from the one before: the story does not stop between them.
 const CHAIN = new Set(['fredPeters', 'homeSick', 'theStakeout', 'theInterview', 'oneFace', 'theStreet', 'theRunway', 'ridelandSunday', 'closingTime', 'theBradbury']);
