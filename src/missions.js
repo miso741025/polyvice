@@ -12022,6 +12022,371 @@ async function upTheCoast(g) {
   await passed(g, 'Episode thirty-two complete', 5000);
 }
 
+// ========== Episode 33: The Night Man ==========
+// After Up the Coast, Bracey's last words stick: somebody told the raincoat where to look. If nobody talked, what was
+// the card thanking Nico for? The answer is a night man who makes coffee for anybody. Every line is written for the game.
+
+const ODUM_LOOK = { shirt: 0xc9d6e0, sleeves: 'long', tucked: true, pants: 0x5a4a3a, hair: 0x8d8a8e, hairStyle: 'balding', glasses: 'clear', age: 0.6 };
+
+// ---------- 1. Thanks for Everything ----------
+// The card said thanks. Nico finds out who the fed really drinks coffee with, the way he always does: he follows first.
+
+async function thanksForEverything(g) {
+  const { cafe, motel } = g.places, p = g.player, way = kerbWay(cafe.kerb, cafe.door), mway = kerbWay(motel.kerb, motel.office);
+  const park = way(-30), at = way(-8), ap = way(10.6, -2.4);
+
+  await g.wait(1);
+  g.setNight(0);
+  g.hud.card('Thanks for Everything', 'Monday morning');
+  await say(g, '', 'All weekend Nico turned the fed\'s card over, like a coin that came up the same on both sides. If nobody talked, what was the man thanking him for?', 3.8);
+  await phone(g, CARMELA, 'The raincoat is on the terrace again. Rosa says he paid full price and asked for a receipt. Nobody asks for a receipt for a coffee.');
+  await phone(g, TONY, 'A man who wants a receipt is going somewhere after. I will see where.');
+  g.hud.card();
+  const sedan = propCar(g, at, cafe.kerb.h, BROWN), agent = actor(g, 'agent', ap, toward(ap, cafe.door));
+  await reach(g, park, '<b>Drive</b> to <b>Bean Scene</b>. Park up the street, and watch the raincoat.', { how: 'car', r: 7 });
+  p.locked = true;
+  if (p.car) p.car.speed = 0;
+  await say(g, '', 'Pembrook folded the receipt into his notebook, finished his coffee to the last drop, and walked to his brown sedan like a man with an appointment.', 3.6);
+  await cut(g, () => { dismiss(g, agent); });
+  p.locked = false;
+  for (let tries = 0; ; tries++) {
+    if (!p.car) { g.hud.objective('Get in the <b>car</b>.'); await g.until(() => p.car); }
+    dispatch(g, sedan, sedan.pos, motel.kerb, 9);
+    if (await tail(g, sedan, motel.kerb, '<b>Follow</b> the brown sedan, and don\'t lose it. Not too close: he is paid to notice.')) break;
+    if (tries >= 1) { await say(g, TONY, 'Gone. Fine. A fed with a receipt goes where they give him the coffee for nothing. I know the place.', 3.2); break; }
+    p.locked = true;
+    await say(g, '', 'Gone. Nico went round the block twice, and found the brown sedan back at Bean Scene: the fed had forgotten his newspaper.', 3.4);
+    await cut(g, () => { atWheel(g, park); sedan.nav = null; sedan.pos.set(at.x, 0, at.z); sedan.heading = cafe.kerb.h; sedan.speed = 0; sedan.sync?.(); });
+    p.locked = false;
+  }
+  p.locked = true;
+  const op = mway(1, -2.4), fp = mway(2.6, -2.4);
+  let odum = null, fed = null;
+  await cut(g, () => {
+    sedan.nav = null; const st = mway(8); sedan.pos.set(st.x, 0, st.z); sedan.heading = motel.kerb.h; sedan.speed = 0; sedan.sync?.();
+    atWheel(g, mway(-20));
+    odum = extraAt(g, op, toward(op, fp), 'idle', ODUM_LOOK); fed = actor(g, 'agent', fp, toward(fp, op));
+  });
+  await say(g, '', 'The motor lodge. Wes Odum came out of the office with two cups, gave one to the fed, and got the Bean Scene receipt in return. He read it like a letter from home.', 3.8);
+  await photograph(g, fed, 'Agent Pembrook and Wes Odum', spot(p.pos, 0, 0));
+  g.cam.fixed = null;
+  await say(g, TONY, 'The night man. He makes the coffee, he does not drink it. He only tells everybody that.', 3.2);
+  await say(g, TONY, 'Somebody told the raincoat where to look. A night man sees every boat that comes in while the guests are asleep.', 3.4);
+  await cut(g, () => { dismiss(g, odum, fed); g.removeCar(sedan); g.cam.fixed = null; });
+  p.locked = false;
+  await passed(g, 'Street cred +');
+}
+
+// ---------- 2. The Guest Book ----------
+// Odum writes everything down. Nico needs to read it before he believes it, and the only time the sill is unwatched is
+// while the night man kicks the ice machine.
+
+async function guestBook(g) {
+  const { motel } = g.places, p = g.player, mway = kerbWay(motel.kerb, motel.office), d = motel.officeDoor;
+  const hide = mway(-8), win = { x: d.x, z: d.z + 3 }, NEED = 15;
+
+  await g.wait(1);
+  g.setNight(1);
+  g.hud.card('The Guest Book', 'Tuesday, two in the morning');
+  await say(g, '', 'Every guest at the motor lodge signs a book, and Wes Odum keeps the book on the sill of the office window, where he can reach it without getting up.', 3.6);
+  await phone(g, CHRIS, 'Uncle Nico. I am across the road, in a bush. Every hour he goes round the back and kicks the ice machine. Then he kicks it again, because it never works the first time.');
+  await phone(g, TONY, 'How long does he kick it for?');
+  await phone(g, CHRIS, 'Under a minute. He is a strong kicker.');
+  g.hud.card();
+  await reach(g, hide, '<b>Drive</b> to the <b>motor lodge</b>. Park at the kerb at the yellow marker, with your lights off.', { how: 'car', r: 6 });
+  // The stake-out: the clock only runs while he is at the marker and keeping still.
+  const m = g.addMarker(hide.x, hide.z, 6), t0 = g.time;
+  let kept = 0, last = g.time;
+  await g.until(() => {
+    const dt = Math.min(0.1, g.time - last); last = g.time;
+    const there = near(p.pos, hide, 6.4), still = there && (!p.car || Math.abs(p.car.speed) < 1.5);
+    if (still && !p.locked && !g.paused) kept += dt;
+    g.hud.objective(`${there ? '<b>Wait</b> at the yellow marker and keep still, until Odum goes round the back.' : 'Back to the <b>yellow marker</b>, and wait there.'} &nbsp; <b>${clock(Math.max(0, Math.ceil(NEED - kept)))}</b>`);
+    return kept >= NEED || g.time - t0 > 120;
+  });
+  g.removeMarker(m);
+  g.hud.objective();
+  p.locked = true;
+  const car = p.car, back = car ? { x: car.pos.x, z: car.pos.z } : { x: hide.x, z: hide.z };
+  if (car) car.speed = 0;
+  await say(g, '', 'Two o\'clock. The office door banged, and from round the back came the sound of a man kicking an ice machine.', 3.2);
+  await cut(g, () => { if (p.car) g.leaveCar(); g.cam.fixed = null; });
+  const from = { x: p.pos.x, z: p.pos.z };
+  p.locked = false;
+  for (let tries = 0; ; tries++) {
+    if (await against(g, win, '<b>Walk</b> to the office window: the yellow marker. Odum is round the back, kicking the ice machine.', 45, { r: 1.4, how: 'foot' })) break;
+    p.locked = true;
+    if (tries >= 1) { place(g, win, toward(win, d)); break; } // (the second time round he kicks it for a long time: the bot is not sent back again)
+    await fade(g, 1, 0.6);
+    await say(g, '', 'The ice machine gave in, and Odum came back with a bucket, whistling. Nico was a man waiting for a bus at a motor lodge at two in the morning. An hour later the kicking started again.', 3.8);
+    place(g, from, toward(from, win));
+    await fade(g, 0, 0.6);
+    p.locked = false;
+  }
+  p.locked = true;
+  p.heading = toward(p.pos, d);
+  p.human.play('interact', 'idle');
+  await holdF(g, 'Lift the guest book off the sill', 1.6);
+  g.sfx?.click();
+  await say(g, '', 'A green book with a ribbon in it. Nico put it under his jacket, which is not where a book likes to be.', 3);
+  p.locked = false;
+  if (!await against(g, back, '<b>Get clear</b>: back to your car before Odum comes back.', 40, { r: 4 })) {
+    await say(g, '', 'The kicking stopped. Odum came round the corner with his bucket and saw nothing but a car with nobody in it, which is what a car at two in the morning should be.', 3.4);
+    await reach(g, back, 'Get in your <b>car</b>.', { how: 'car', r: 4 });
+  }
+  p.locked = true;
+  if (p.car) p.car.speed = 0;
+  await say(g, '', 'Under the dome light: names, rooms, cash paid. And in the margins, in Odum\'s small careful hand, the things a night man notices.', 3.4);
+  await say(g, '', '"Tues. The fishing boat in late. Crates that clink. Mentioned it to Mr. P over coffee. Nice man. Pays for his coffee."', 3.6);
+  await say(g, TONY, 'Over coffee. He did not sell it. He gave it away, with a biscuit.', 3);
+  p.locked = false;
+  await passed(g, 'Street cred +');
+}
+
+// ---------- 3. Coffee Talk ----------
+// The boss in therapy, and the nephew who wants to be made: hire the talker, or let Enzo teach him to stop. It decides
+// how the rest of the episode goes.
+
+async function coffeeTalk(g) {
+  const p = g.player, office = g.places.doors.find(d => d.name === "Dr. Vos's office");
+
+  await g.wait(1);
+  g.setNight(0);
+  g.hud.card('Coffee Talk', "Tuesday, four o'clock");
+  await say(g, '', 'The waiting room had a new coffee machine. Nico looked at it for a long time, the way you look at a dog that might bite.');
+  g.hud.card();
+  await toMelfi(g, "Tuesday. Drive to <b>Dr. Vos's office</b>.");
+  await therapy(g, [
+    [TONY, 'I found the man who told the fed about the boat. He is not a rat. He is a night man. He tells everybody everything, because nobody talks to him after midnight.'],
+    [MELFI, 'How do you feel about him?'],
+    [TONY, 'I want to be angry. But I read his book. He writes down when the guests look sad. He wrote down that I looked tired.'],
+    [MELFI, 'Did you?'],
+    [TONY, 'That is not the point. ...My nephew says a man who talks should be made to stop. He says it like he read it somewhere.'],
+    [MELFI, 'What do you want to happen to Mr. Odum?'],
+  ]);
+  const hire = await choose(g, 'Wes Odum', ['Calm: give him a job: keep the coffee on, and tell you first (recommended)', 'Deal: let Enzo go and explain why a night man keeps quiet']) === 0;
+  (g.choices ??= {}).odum = hire ? 'hire' : 'scare';
+  await therapy(g, hire ? [
+    [TONY, 'I hire him. A man who notices everything and tells everybody. I only need him to tell me first.'],
+    [MELFI, 'And the agent?'],
+    [TONY, 'The agent can have the weather. Odum is very good on the weather.'],
+  ] : [
+    [TONY, 'I let Enzo talk to him. Just talk. No hands. He wants to show me he can fix something without breaking it.'],
+    [MELFI, 'Can he?'],
+    [TONY, 'He fixed a toaster once. It still works. It only does one side.'],
+  ]);
+  if (p.car) g.leaveCar();
+  place(g, office.outside, SOUTH);
+  g.cam.fixed = null;
+  await fade(g, 0, 1);
+  p.locked = false;
+  await passed(g, 'Street cred +');
+}
+
+// ---------- 4. Wrong Idea ----------
+// A missing book, or a midnight visit from Enzo: either way the night man thinks the worst when Nico's car pulls up.
+// He runs; Nico catches him, and Coffee Talk decides what he is told.
+
+async function wrongIdea(g) {
+  const { motel } = g.places, p = g.player, mway = kerbWay(motel.kerb, motel.office), hire = g.choices?.odum !== 'scare';
+  const stop = mway(-12), op = mway(1, -2.4);
+
+  await g.wait(1);
+  g.setNight(0);
+  g.hud.card('Wrong Idea', 'Wednesday, seven in the morning');
+  if (hire) {
+    await say(g, '', 'Nico drove to the motor lodge with an offer and a box of pastries. Wes Odum had found his book missing at three in the morning, and had been thinking about it ever since.', 3.8);
+  } else {
+    await phone(g, CHRIS, 'Uncle Nico. I talked to the night man last night. Just talked. I did the voice. Maybe I did the voice too much. He has not slept.');
+    await phone(g, TONY, 'What voice?');
+    await phone(g, CHRIS, 'Your voice.');
+  }
+  g.hud.card();
+  const odum = extraAt(g, op, toward(op, stop), 'idle', ODUM_LOOK);
+  await reach(g, stop, hire ? '<b>Drive</b> to the <b>motor lodge</b>. You have an offer for Wes Odum.' : '<b>Drive</b> to the <b>motor lodge</b>. Wes Odum needs calming down.', { how: 'car', r: 7 });
+  p.locked = true;
+  if (p.car) p.car.speed = 0;
+  await say(g, '', 'Odum saw the car, dropped the coffee pot, apologised to the coffee pot, and ran.', 3);
+  fistsOnly(g, true);
+  g.noHeat = true;
+  const runner = g.addNpc(odum, { health: 500, ai: 'flee', cash: 0, stays: true });
+  runner.threat = p.pos.clone();
+  const found = quarry(g, runner);
+  p.locked = false;
+  g.hud.objective('<b>Chase down</b> Wes Odum: he ran. Follow the <b>yellow arrow</b>.');
+  // A night man is not built for mornings: boxed in, or out of breath, he gives up once Nico is on him.
+  let mark = { x: runner.pos.x, z: runner.pos.z }, still = g.time;
+  const t0 = g.time;
+  await g.until(() => {
+    const d = Math.hypot(runner.pos.x - p.pos.x, runner.pos.z - p.pos.z);
+    if (Math.hypot(runner.pos.x - mark.x, runner.pos.z - mark.z) > 1.5) { mark = { x: runner.pos.x, z: runner.pos.z }; still = g.time; }
+    return runner.health < 500 || (!p.car && d < 2.5) || (d < 12 && g.time - still > 5) || (d < 30 && g.time - t0 > 100);
+  });
+  found();
+  g.hud.objective();
+  g.removeNpc(odum);
+  fistsOnly(g, false);
+  p.locked = true;
+  if (p.car) { p.car.speed = 0; g.leaveCar(); }
+  approach(g, odum, 1.2);
+  frame(g, p.pos, odum.group.position, { dist: 4.2, height: 1.3, lift: 0.5 });
+  await talk(g, hire ? [
+    [ODUM, 'Mr. Bellacosta! The book! I only write down what I see. I see a lot. It is a long night.', odum],
+    [TONY, 'I have your book. I read it. You write well. So here is a job: keep the coffee on, write it all down, and tell me first.', p],
+    [ODUM, 'First? Before the guests?', odum],
+    [TONY, 'Before everybody. The raincoat most of all.', p],
+  ] : [
+    [ODUM, 'Mr. Bellacosta! Your nephew came at midnight. He talked very slowly. He talked like you, but more.', odum],
+    [TONY, 'He was supposed to talk like him. ...Tell people the weather, Wes. Just do not tell the raincoat about boats.', p],
+    [ODUM, 'No boats. Not even the weather near boats.', odum],
+  ]);
+  await talk(g, [
+    [ODUM, 'Mr. Pembrook comes back tomorrow afternoon. He asked to see the book. He likes the book. ...It is not on my sill.', odum],
+    [TONY, 'It will be.', p],
+  ]);
+  await cut(g, () => { dismiss(g, odum); g.cam.fixed = null; });
+  g.noHeat = false;
+  g.pardon?.();
+  p.locked = false;
+  await passed(g, 'Street cred +');
+}
+
+// ---------- 5. Clean Sheets ----------
+// The fed wants the book, so the book has to be where it lives, and nobody can have seen it go back. Odum keeps him
+// busy, the way Coffee Talk taught him to.
+
+async function cleanSheets(g) {
+  const { motel } = g.places, p = g.player, mway = kerbWay(motel.kerb, motel.office), d = motel.officeDoor, hire = g.choices?.odum !== 'scare';
+  // He sits on the sun lounger by the pool, 15 m from the window, and the walk up to it never comes nearer (the pilot keeps 9.5 m from a watcher).
+  const park = mway(-6), win = { x: d.x, z: d.z + 3 }, ap = spot(motel.court, 8, 0), NEED = 90;
+
+  await g.wait(1);
+  g.setNight(0);
+  g.hud.card('Clean Sheets', 'Thursday, three in the afternoon');
+  await say(g, '', 'Pembrook was early, which is the most annoying thing a fed can be. He sat on a sun lounger by the motor lodge pool, in his raincoat, waiting for the guest book.', 3.8);
+  await say(g, '', hire ? 'Odum brought him a coffee instead, and talked about the weather. He was very good on the weather.' : 'Odum brought him a coffee instead, and said nothing at all, which Pembrook found more interesting than anything.', 3.4);
+  g.hud.card();
+  const agent = actor(g, 'agent', ap, toward(ap, win));
+  await reach(g, park, '<b>Drive</b> to the <b>motor lodge</b>. Park at the kerb: the book goes back on the office sill.', { how: 'car', r: 7 });
+  p.locked = true;
+  if (p.car) { p.car.speed = 0; g.leaveCar(); }
+  const blip = { x: ap.x, z: ap.z, color: '#ff3b4a', r: 6 };
+  g.blips.push(blip);
+  const from = { x: p.pos.x, z: p.pos.z };
+  for (let tries = 0; ; tries++) {
+    p.locked = false;
+    const m = g.addMarker(win.x, win.z, 1.4);
+    let free = 0, last = g.time, seen = false;
+    await g.until(() => {
+      const dt = Math.min(0.1, g.time - last);
+      last = g.time;
+      if (!p.locked && !g.paused) free += dt;
+      seen = !p.car && near(p.pos, ap, 6);
+      g.hud.objective(`<b>Walk</b> to the office window without being seen. Keep away from <b>Pembrook</b>: he is red on the radar, by the pool. &nbsp; <b>${clock(Math.max(0, Math.ceil(NEED - free)))}</b>`);
+      return seen || free >= NEED || (near(p.pos, win, 1.8) && !p.car);
+    });
+    g.removeMarker(m);
+    g.hud.objective();
+    if (!seen && free < NEED) break;
+    p.locked = true;
+    await fade(g, 1, 0.8);
+    await say(g, '', seen
+      ? 'Pembrook looked up over his coffee. Nico became a man asking about weekly rates, then a man who found the rates too high, and walked back to his car.'
+      : 'A family checked in with four children and a dog, and stood in front of the window for a very long time. Nico waited in the car.', 3.6);
+    place(g, from, toward(from, win));
+    const out = tries >= 1; // the last try: Odum takes him round the back to see the ice machine, and the pool is empty
+    if (out) { agent.group.visible = false; g.blips.splice(g.blips.indexOf(blip), 1); }
+    await fade(g, 0, 0.8);
+    if (out) {
+      p.locked = false;
+      await reach(g, win, 'Odum took him round the back to see the ice machine. <b>Walk</b> to the office window now.', { r: 1.4, how: 'foot' });
+      break;
+    }
+  }
+  if (g.blips.includes(blip)) g.blips.splice(g.blips.indexOf(blip), 1);
+  p.locked = true;
+  p.heading = toward(p.pos, d);
+  p.human.play('interact', 'idle');
+  await holdF(g, 'Slip the guest book back onto the sill', 1.6);
+  await say(g, '', 'The book went back where it lived, with the ribbon at the right page. The page with the boat on it stayed in Nico\'s pocket.', 3.4);
+  p.locked = false;
+  // On foot, so it always ends: a walk that gets no closer is finished for him after 90 s (a car goal on foot never was, and the bot circled it for 20 minutes).
+  if (!await against(g, park, '<b>Walk</b> back to your <b>car</b> before Pembrook looks round.', 40, { r: 6, how: 'foot' })) {
+    await say(g, '', 'Pembrook looked round at a man walking to a car, and went back to his coffee. Odum topped it up before he could think about it.', 3.4);
+    await reach(g, park, '<b>Walk</b> back to your <b>car</b>.', { how: 'foot', r: 6 });
+  }
+  p.locked = true;
+  if (p.car) p.car.speed = 0;
+  await say(g, '', 'At four Pembrook read the guest book from cover to cover, slowly, and wrote nothing down. Then he tipped Odum for the coffee. Nobody tips for the coffee.', 3.8);
+  await cut(g, () => { dismiss(g, agent); g.cam.fixed = null; });
+  p.locked = false;
+  await passed(g, 'Street cred +');
+}
+
+// ---------- 6. Somebody Told Him ----------
+// The question from Up the Coast, answered to the fed's face over pie, and then to Gina's at home: who told him, and was
+// it Nico. The episode ends on the wife's doubts, and the answer.
+
+async function somebodyToldHim(g) {
+  const { diner } = g.places, p = g.player, dway = kerbWay(diner.kerb, diner.door), hire = g.choices?.odum !== 'scare';
+  const stop = dway(-12), bp = dway(4, -2.4), stand = dway(2.4, -1.2);
+
+  await g.wait(1);
+  g.setNight(0);
+  g.hud.card('Somebody Told Him', 'Friday, noon');
+  await phone(g, PAULIE, 'Nico. The raincoat is at the diner. Outside table. He ordered the pie. Marguerite says he eats pie very slowly, like it might be evidence.');
+  await phone(g, TONY, 'Then I have time.');
+  g.hud.card();
+  const agent = actor(g, 'agent', bp, toward(bp, stand));
+  if (!await against(g, stop, '<b>Drive</b> to the <b>diner</b> before Pembrook finishes his pie.', 90, { r: 8 })) {
+    await say(g, '', 'Pembrook finished the pie, and ordered another one. Marguerite does that to people.', 3);
+    await reach(g, stop, '<b>Drive</b> to the <b>diner</b>.', { how: 'car', r: 8 });
+  }
+  p.locked = true;
+  place(g, stand, toward(stand, bp));
+  frame(g, p.pos, bp, { dist: 4.8 });
+  await talk(g, [
+    [AGENT, 'Mr. Bellacosta. Sit. The pie is very good. I am told you had the soup last week.', agent],
+    [TONY, 'You left me a card. Thanks for everything. I never gave you anything.', p],
+    [AGENT, 'No. You never did. People give me things, mostly over coffee. I thank whoever is nearest.', agent],
+  ]);
+  const quiet = await choose(g, 'Agent Pembrook', [
+    'Respect: let him finish his pie, and say nothing about the motor lodge (recommended)',
+    'Ask him straight who told him about the boat',
+  ]) === 0;
+  (g.choices ??= {}).pie = quiet ? 'quiet' : 'ask';
+  await talk(g, quiet ? [
+    [TONY, 'Then thank the pie. I am going to have a piece, and we are going to talk about nothing.', p],
+    [AGENT, '...My favourite subject, Mr. Bellacosta. Nobody ever talks to me about it.', agent],
+  ] : [
+    [TONY, 'Who told you about the boat?', p],
+    [AGENT, hire ? 'A man who makes very good coffee and had nobody to talk to at night. ...I think, from this week, he has somebody.' : 'A man who makes very good coffee. This week he only talks about the weather. Somebody frightened him. I wonder who.', agent],
+    [TONY, 'Eat your pie.', p],
+  ]);
+  await cut(g, () => { dismiss(g, agent); g.cam.fixed = null; });
+  p.locked = false;
+  // Home, late. The page with the boat on it is on the kitchen table.
+  await roomScene(g, inRoom(kitchen(g), [-3.6, 2.8], [-4, -1.5], 1.6, 1.15), q => ({
+    carmela: actor(g, 'carmela', roomSpot(q, -6.2, -1.5), EAST),
+    tony: actor(g, 'tony', roomSpot(q, -1.7, -1.5), WEST),
+  }), async cast => {
+    await talk(g, [
+      [CARMELA, 'Bianca says you had pie with the raincoat. At the diner, at the outside table, where everybody could see.', cast.carmela],
+      [TONY, 'Where everybody could see that we talked about nothing.', cast.tony],
+      [CARMELA, hire ? 'And Rosa says the night man at the motor lodge phones you now. Every morning at six.' : 'And Bianca says Enzo went to the motor lodge at midnight, and did your voice.', cast.carmela],
+      [TONY, hire ? 'About the weather. And about who checked in. He is very good on both.' : 'He did it too much. I told him, next time do his own voice. It is a nicer voice.', cast.tony],
+      [CARMELA, 'Last week I asked if you ever talked to him. You said no. This week you have pie with him.', cast.carmela],
+      [TONY, hire ? 'Somebody told him where to look. Not me. A man who makes coffee all night and gives it away with everything he knows. Now he makes it for us.' : 'Somebody told him where to look. Not me. A man who makes coffee all night and talks to whoever drinks it. Now he talks about the weather.', cast.tony],
+      [CARMELA, '...You read his book, didn\'t you.', cast.carmela],
+      [TONY, 'He wrote down that I looked tired. He was right. Come here.', cast.tony],
+    ]);
+  }, { night: 1 });
+  homeAsTony(g, p.human);
+  await fade(g, 0, 1.2);
+  p.locked = false;
+  await passed(g, 'Episode thirty-three complete', 5000);
+}
+
 // ---------- The episodes ----------
 
 const EPISODES = [
@@ -12089,6 +12454,8 @@ const EPISODES = [
     titles: ['The Bill', 'Low Water', 'Forty Sacks', "Skeet's Run", 'Cast Off', 'Boat Beans'] },
   { name: 'Episode 32', title: 'Up the Coast', missions: [whosAsking, lateCheckIn, ratTalk, glass, neutralGround, upTheCoast],
     titles: ["Who's Asking", 'Late Check-In', 'Rat Talk', 'Glass', 'Neutral Ground', 'Up the Coast'] },
+  { name: 'Episode 33', title: 'The Night Man', missions: [thanksForEverything, guestBook, coffeeTalk, wrongIdea, cleanSheets, somebodyToldHim],
+    titles: ['Thanks for Everything', 'The Guest Book', 'Coffee Talk', 'Wrong Idea', 'Clean Sheets', 'Somebody Told Him'] },
 ];
 
 // ---------- Medals, and a bonus goal on every mission ----------
@@ -12294,6 +12661,12 @@ const MEDALS = [
   [150, 210, 'noGun', 'Dobbs gets caught, not shot'], // est.
   [150, 210, 'quickLeg', 'At the diner in 1:20', { leg: 'before Bracey gives up', secs: 80 }], // est.
   [150, 210, 'noStar', 'The card goes back: no police'], // est.
+  [150, 210, 'noStar', 'A quiet tail to the motor lodge: no police'], // est.
+  [150, 210, 'noStar', 'In and out of the office: no police'], // est.
+  [150, 210, 'noStar', 'A family matter: no police'], // est.
+  [150, 210, 'noGun', 'Odum gets caught, not shot'], // est.
+  [150, 210, 'noStar', 'The book goes back: no police'], // est.
+  [150, 210, 'quickLeg', 'At the diner in 1:10', { leg: 'before Pembrook finishes his pie', secs: 70 }], // est.
 ];
 // The checks a bonus goal can make, all on what the game already keeps: stars (g.wanted), checkpoint returns (g.revived,
 // main.js), shots (g.shots, combat.js), passers-by he killed (Ped.killed, entities.js), cargo meters that failed (g.spills,
@@ -12730,7 +13103,7 @@ const HUBS = {
 const STARTS = {
   sitDown: 'satriale', fortySixLong: 'bing', theMotel: 'bing', complaints: 'bing', inThePaper: 'bing', didntHurtNobody: 'bing', figurehead: 'bing',
   theTail: 'melfi', denial: 'melfi', starterMotor: 'melfi', theBoard: 'melfi', nineteenSixtySeven: 'melfi', sundaes: 'melfi',
-  parkedOutside: 'melfi', fiftyMinutes: 'melfi', cameraShy: 'melfi', overtime: 'melfi', thePicture: 'melfi', fourteenYears: 'melfi', anythingAtAll: 'melfi', sponsor: 'melfi', benefitOfDoubt: 'melfi', negatives: 'melfi', twoUncles: 'melfi', breadAndButter: 'melfi', likeFather: 'melfi', winOrPlace: 'melfi', thirdParty: 'melfi', smallPrint: 'melfi', writersBlock: 'melfi', probation: 'melfi', severance: 'melfi', herOwnMoney: 'melfi', twoOpinions: 'melfi', apronStrings: 'melfi', decaf: 'melfi', fortySacks: 'melfi', ratTalk: 'melfi',
+  parkedOutside: 'melfi', fiftyMinutes: 'melfi', cameraShy: 'melfi', overtime: 'melfi', thePicture: 'melfi', fourteenYears: 'melfi', anythingAtAll: 'melfi', sponsor: 'melfi', benefitOfDoubt: 'melfi', negatives: 'melfi', twoUncles: 'melfi', breadAndButter: 'melfi', likeFather: 'melfi', winOrPlace: 'melfi', thirdParty: 'melfi', smallPrint: 'melfi', writersBlock: 'melfi', probation: 'melfi', severance: 'melfi', herOwnMoney: 'melfi', twoOpinions: 'melfi', apronStrings: 'melfi', decaf: 'melfi', fortySacks: 'melfi', ratTalk: 'melfi', coffeeTalk: 'melfi',
   farEastPacific: 'kates',
 };
 // Who a job's first scenes put in the street. Their skins are painted while he is on his way to its marker, one every half
@@ -12768,6 +13141,7 @@ const CAST = new Map([
   [saturdayRoast, [FENNIMORE_LOOK, 'christopher']], [coldCups, ['adriana']], [halfPrice, ['dealer', 'agent']], [fridayRound, [FENNIMORE_LOOK]], [staleBeans, ['dealer', 'carmela', 'tony']],
   [theBill, [FENNIMORE_LOOK]], [lowWater, [TEEL_LOOK]], [skeetsRun, [FENNIMORE_LOOK, 'trucker']], [castOff, [TEEL_LOOK, 'christopher']], [boatBeans, ['carmela', 'christopher', 'agent', 'tony']],
   [lateCheckIn, [BRACEY_LOOK, 'trucker']], [glass, ['carmela']], [neutralGround, ['christopher', 'trucker', BRACEY_LOOK]], [upTheCoast, ['agent', 'carmela', 'tony']],
+  [thanksForEverything, ['agent', ODUM_LOOK]], [guestBook, [ODUM_LOOK]], [wrongIdea, [ODUM_LOOK]], [cleanSheets, ['agent']], [somebodyToldHim, ['agent', 'carmela', 'tony']],
 ]);
 // These follow straight on from the one before: the story does not stop between them.
 const CHAIN = new Set(['fredPeters', 'homeSick', 'theStakeout', 'theInterview', 'oneFace', 'theStreet', 'theRunway', 'ridelandSunday', 'closingTime', 'theBradbury']);
